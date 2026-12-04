@@ -598,7 +598,8 @@ def test_curve_layout_ranges_follow_target_curve():
         ),
     )
     html = plotter.build_html()
-    assert "targetRange" in html
+    assert "axisRange" in html
+    assert "curve_x_range" in html
     data = plotter.build_data()
     soll = [
         series
