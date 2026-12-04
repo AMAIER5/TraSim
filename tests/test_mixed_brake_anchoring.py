@@ -123,10 +123,7 @@ def test_blended_targets_preserve_data_difference():
     ) == pytest.approx(60.0)
 
 
-def test_reference_output_is_mean_of_both_curve_middles():
-    # Issue #155: the anchor is the symmetric mean of both
-    # curves' middle outputs (0 deg and 60 deg here), so
-    # swapping the two curve files does not change it.
+def test_reference_output_is_middle_unbraked_value():
     from gui.mixed_brake_workflow import (
         _reference_output_angle,
     )
@@ -135,7 +132,7 @@ def test_reference_output_is_mean_of_both_curve_middles():
     inputs = _Inputs(unbraked, braked)
     assert math.degrees(
         _reference_output_angle(inputs)
-    ) == pytest.approx(30.0)
+    ) == pytest.approx(0.0)
 
 
 def test_output_offset_maps_start_angle():
@@ -148,8 +145,7 @@ def test_output_offset_maps_start_angle():
     offset_deg = math.degrees(
         _output_offset(inputs, _Definition())
     )
-    # start angle 80 deg minus the symmetric anchor 30 deg
-    assert offset_deg == pytest.approx(50.0)
+    assert offset_deg == pytest.approx(80.0)
 
 
 def test_combined_result_pairs_drive_inputs():

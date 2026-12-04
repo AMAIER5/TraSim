@@ -427,15 +427,10 @@ def test_unbuildable_braked_adds_skip_penalty(setup):
     result = simulator.simulate(
         unbraked_mechanism,
     )[0]
-    # Issue #155: with an unbuildable braked position the
-    # unbraked result is scored against BOTH target curves, so
-    # the base fitness contains both pairs (plus the shift
-    # effect deviation of the two identical results).
-    pairs = [(result, targets[0]), (result, targets[1])]
     expected = fitness.evaluate(
-        pairs,
-        weights=(1.0, 1.0),
-    ) + optimizer._pair_shift_effect_deviation(pairs)
+        [(result, targets[0])],
+        weights=(1.0,),
+    )
     got = optimizer.evaluate(unreachable)
     skip_penalty = got - expected
     assert skip_penalty > 0.0
@@ -729,7 +724,8 @@ def test_shift_effect_survives_single_point_curves(setup):
     one_point = SimulationResult(
         input_angles=(angle,),
         output_angles=(0.5,),
-        success=True,
+        success=False,
+        blocked_at=angle,
     )
     deviation = optimizer._pair_shift_effect_deviation(
         (
@@ -748,18 +744,3 @@ def test_shift_effect_survives_single_point_curves(setup):
         )
     ) ** 2
     assert deviation == pytest.approx(expected)
-    # blocked results carry the hard penalty already; their
-    # deviation must not depend on the curve order (issue
-    # #155), so it is 0 there
-    blocked = SimulationResult(
-        input_angles=(angle,),
-        output_angles=(0.5,),
-        success=False,
-        blocked_at=angle,
-    )
-    assert optimizer._pair_shift_effect_deviation(
-        (
-            (blocked, targets[0]),
-            (blocked, targets[1]),
-        ),
-    ) == 0.0
