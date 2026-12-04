@@ -69,6 +69,7 @@ from gui.pivot_shift_workflow import (
 from mechanism_io.csv_reader import CsvReader
 from gui.workflow import (
     LoadedInputs,
+    StagnationMonitor,
     OptimizationResult,
     OptimizationSettings,
     OptimizationStopped,
@@ -2598,6 +2599,9 @@ with result_tab:
                 "Optimierung stoppen",
                 key="stop_mixed_button",
             )
+            mixed_status_text = st.empty()
+            mixed_score_chart = st.empty()
+            mixed_monitor = StagnationMonitor()
 
             run_snapshot = {
                 int(row["id"]): {
@@ -2629,6 +2633,14 @@ with result_tab:
                 generation: int,
                 best_score: float,
             ) -> None:
+                # Issue #161: stagnation counter + live
+                # fitness chart during the run.
+                since_improvement = (
+                    mixed_monitor.update(
+                        generation,
+                        best_score,
+                    )
+                )
                 try:
                     progress_mixed.progress(
                         min(
@@ -2646,9 +2658,40 @@ with result_tab:
                             f"Generation "
                             f"{generation} · "
                             f"Fitness "
-                            f"{best_score:.6f}"
+                            f"{best_score:.6f} · "
+                            f"seit letzter "
+                            f"Verbesserung: "
+                            f"{since_improvement}"
                         ),
                     )
+                    mixed_status_text.write(
+                        f"**Generation:** "
+                        f"{generation} · "
+                        f"**Beste Fitness:** "
+                        f"{best_score:.8f} · "
+                        f"**Seit letzter "
+                        f"Verbesserung:** "
+                        f"{since_improvement} "
+                        "Generationen"
+                    )
+                    history = mixed_monitor.history
+                    if history:
+                        mixed_score_chart.line_chart(
+                            {
+                                "Beste Fitness": [
+                                    score
+                                    if math.isfinite(
+                                        score
+                                    )
+                                    else float(
+                                        "nan"
+                                    )
+                                    for score in history
+                                ],
+                            },
+                            x_label="Generation",
+                            y_label="Fitness",
+                        )
                 except (
                     RerunException,
                     StopException,
@@ -2745,6 +2788,9 @@ with result_tab:
                 "Optimierung stoppen",
                 key="stop_pivot_button",
             )
+            pivot_status_text = st.empty()
+            pivot_score_chart = st.empty()
+            pivot_monitor = StagnationMonitor()
 
             run_snapshot = {
                 int(row["id"]): {
@@ -2776,6 +2822,14 @@ with result_tab:
                 generation: int,
                 best_score: float,
             ) -> None:
+                # Issue #161: stagnation counter + live
+                # fitness chart during the run.
+                since_improvement = (
+                    pivot_monitor.update(
+                        generation,
+                        best_score,
+                    )
+                )
                 try:
                     progress_pivot.progress(
                         min(
@@ -2793,9 +2847,40 @@ with result_tab:
                             f"Generation "
                             f"{generation} · "
                             f"Fitness "
-                            f"{best_score:.6f}"
+                            f"{best_score:.6f} · "
+                            f"seit letzter "
+                            f"Verbesserung: "
+                            f"{since_improvement}"
                         ),
                     )
+                    pivot_status_text.write(
+                        f"**Generation:** "
+                        f"{generation} · "
+                        f"**Beste Fitness:** "
+                        f"{best_score:.8f} · "
+                        f"**Seit letzter "
+                        f"Verbesserung:** "
+                        f"{since_improvement} "
+                        "Generationen"
+                    )
+                    history = pivot_monitor.history
+                    if history:
+                        pivot_score_chart.line_chart(
+                            {
+                                "Beste Fitness": [
+                                    score
+                                    if math.isfinite(
+                                        score
+                                    )
+                                    else float(
+                                        "nan"
+                                    )
+                                    for score in history
+                                ],
+                            },
+                            x_label="Generation",
+                            y_label="Fitness",
+                        )
                 except (
                     RerunException,
                     StopException,
@@ -2884,6 +2969,7 @@ with result_tab:
         )
         status_text = st.empty()
         score_chart = st.empty()
+        monitor = StagnationMonitor()
 
         run_snapshot = {
             int(row["id"]): {
@@ -2915,6 +3001,12 @@ with result_tab:
             generation: int,
             best_score: float,
         ) -> None:
+            # Issue #161: stagnation counter + live
+            # fitness chart during the run.
+            since_improvement = monitor.update(
+                generation,
+                best_score,
+            )
             fraction = min(
                 generation
                 / max(
@@ -2928,14 +3020,35 @@ with result_tab:
                     fraction,
                     text=(
                         f"Generation {generation} · "
-                        f"Fitness {best_score:.6f}"
+                        f"Fitness {best_score:.6f} · "
+                        f"seit letzter "
+                        f"Verbesserung: "
+                        f"{since_improvement}"
                     ),
                 )
                 status_text.write(
                     f"**Generation:** {generation} · "
                     f"**Beste Fitness:** "
-                    f"{best_score:.8f}"
+                    f"{best_score:.8f} · "
+                    f"**Seit letzter "
+                    f"Verbesserung:** "
+                    f"{since_improvement} "
+                    "Generationen"
                 )
+                history = monitor.history
+                if history:
+                    score_chart.line_chart(
+                        {
+                            "Beste Fitness": [
+                                score
+                                if math.isfinite(score)
+                                else float("nan")
+                                for score in history
+                            ],
+                        },
+                        x_label="Generation",
+                        y_label="Fitness",
+                    )
             except (
                 RerunException,
                 StopException,
