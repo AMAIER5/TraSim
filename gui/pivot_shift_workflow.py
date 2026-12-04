@@ -306,7 +306,6 @@ def pivot_shift_inputs_from_parts(
             getattr(unbraked, "input_angles", None),
             getattr(braked, "input_angles", None),
         ),
-        input_angles=input_angles,
         output_convention=output_convention,
     )
 
