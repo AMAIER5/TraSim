@@ -423,6 +423,19 @@ class PivotShiftOptimizer:
                 parameters,
                 shift,
             )
+            # Issue #155: keep the pair list symmetric - the
+            # unbraked result is scored against BOTH target
+            # curves, so swapping the two curve files cannot
+            # change the candidate's fitness.
+            pairs.append(
+                (
+                    self._anchored_result(
+                        unbraked,
+                        offset,
+                    ),
+                    self._targets[1],
+                )
+            )
         else:
             pairs.append(
                 (
@@ -744,6 +757,14 @@ class PivotShiftOptimizer:
         really moves; maximal when the shift collapses."""
         first_result, first_target = pairs[0]
         last_result, last_target = pairs[-1]
+        # Issue #155: blocked results already carry the hard
+        # penalty; scoring their (sign-flipped under a curve
+        # swap) deviation would make the ranking of blocked
+        # candidates depend on the curve order.
+        if not (
+            first_result.success and last_result.success
+        ):
+            return 0.0
         angles = first_result.input_angles
         count = min(
             len(angles),
@@ -769,8 +790,14 @@ class PivotShiftOptimizer:
                 last_result.output_angles[:count],
             )
         )
+        # Issue #155: compare the MAGNITUDES of the actual and
+        # prescribed change, so the term is invariant under
+        # swapping the two target curves (which flips the sign
+        # of target_diff but not of actual_diff); it equals the
+        # minimum of (actual - target)^2 over both sign
+        # assignments.
         total = sum(
-            (actual - target) ** 2
+            (abs(actual) - abs(target)) ** 2
             for actual, target in zip(
                 actual_diff,
                 target_diff,

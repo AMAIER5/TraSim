@@ -299,6 +299,13 @@ def pivot_shift_inputs_from_parts(
         motion_start_deg=motion_start_deg,
         motion_travel_deg=motion_travel_deg,
         motion_step_deg=motion_step_deg,
+        # Issue #155: the support grid is the union of both
+        # curves' grids, independent of the upload order.
+        input_angles=_union_support(
+            input_angles,
+            getattr(unbraked, "input_angles", None),
+            getattr(braked, "input_angles", None),
+        ),
         input_angles=input_angles,
         output_convention=output_convention,
     )
@@ -351,7 +358,10 @@ def load_pivot_shift_inputs(
                     braked_path,
                 )
             )
-            angles = unbraked.input_angles
+            angles = _union_support(
+                getattr(unbraked, "input_angles", None),
+                getattr(braked, "input_angles", None),
+            )
             return (
                 pivot_shift_inputs_from_parts(
                     definition,
@@ -411,23 +421,58 @@ def _middle_support_index(
     return int(math.floor(len(angles) / 2 + 0.5)) - 1
 
 
+def _union_support(
+    *grids: tuple[float, ...] | None,
+) -> tuple[float, ...] | None:
+    """Sorted union of the given support grids (issue #155:
+    the motion grid must not depend on which of the two
+    target curves was uploaded first).  ``None`` when no
+    grid is available at all."""
+    combined: set[float] = set()
+    for grid in grids:
+        if grid is not None:
+            combined.update(grid)
+    if not combined:
+        return None
+    return tuple(sorted(combined))
+
+
+def _middle_output(
+    curve: TargetCurve,
+    fallback_support: tuple[float, ...],
+) -> float:
+    """Raw target output of one curve at the middle of ITS
+    OWN support grid (radians); a strict (discrete) curve is
+    only defined at its support points, so the middle of a
+    foreign grid must not be used."""
+    grid = getattr(curve, "input_angles", None)
+    if not grid:
+        grid = fallback_support
+    grid = tuple(grid)
+    return curve.evaluate(
+        grid[_middle_support_index(grid)]
+    )
+
+
 def _reference_output_angle(
     inputs: PivotShiftInputs,
 ) -> float:
-    """Raw target output of the unbraked curve at the
-    middle support position (radians).  This is the
-    anchor the output lever's start angle is mapped
-    onto (same convention as the mixed brake mode);
-    the braked curve stays in the same raw frame, so
-    the data-side difference between the curves is
+    """Anchor the output lever's start angle is mapped onto
+    (radians): the MEAN of both target curves' raw outputs
+    at their respective middle support positions (issue
+    #155: the mean is symmetric, so swapping the two curve
+    files no longer biases the optimization toward the
+    first curve).  Both curves stay in the same raw frame,
+    so the data-side difference between them is
     preserved."""
     support = inputs.input_angles
     if support is None:
         support = tuple(
             angle for angle in _motion_range(inputs)
         )
-    return inputs.unbraked.evaluate(
-        support[_middle_support_index(support)]
+    return 0.5 * (
+        _middle_output(inputs.unbraked, support)
+        + _middle_output(inputs.braked, support)
     )
 
 
@@ -1043,8 +1088,8 @@ def run_pivot_shift_optimization(
     # Issue #141: the reported actual curves follow the
     # optimizer's output anchoring (same convention as the
     # mixed brake mode):  the candidate's output-lever start
-    # angle is mapped onto the raw target output of the
-    # unbraked curve at the middle support position, so the
+    # angle is mapped onto the symmetric anchor (mean of both
+    # curves' middle outputs, issue #155), so the
     # Ist curves are directly comparable with the Soll
     # curves instead of carrying the constant installation
     # offset of the output lever.
