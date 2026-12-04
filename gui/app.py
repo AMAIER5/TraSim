@@ -195,8 +195,7 @@ with st.sidebar:
         key="mechanism",
     )
     target_upload = st.file_uploader(
-        "Zielkurve ungebremst "
-        "(targetcurve.csv)",
+        "Zielkurve 1 (curve1.csv)",
         type=["csv"],
         key="target",
     )
@@ -206,8 +205,7 @@ with st.sidebar:
         else None
     )
     braked_upload = st.file_uploader(
-        "Zielkurve voll gebremst "
-        "(target_curve_braked.csv)",
+        "Zielkurve 2 (curve2.csv)",
         type=["csv"],
         key="target_braked",
         disabled=(
@@ -348,8 +346,8 @@ with st.sidebar:
         step=1,
         help=(
             "Anzahl der interpolierten Zwischen-"
-            "stellungen zwischen der ungebremsten "
-            "und der voll gebremsten Zielkurve, "
+            "stellungen zwischen Zielkurve 1 "
+            "und Zielkurve 2, "
             "auf die im Mischer-Modus optimiert "
             "wird. Standard 0 = nur die beiden "
             "Grenzkurven (schnellste Berechnung); "
@@ -438,7 +436,7 @@ if (
     or target_upload is None
 ):
     st.info(
-        "Bitte mechanism.csv und targetcurve.csv "
+        "Bitte mechanism.csv und curve1.csv "
         "hochladen (Excel: „Speichern unter“ → CSV)."
     )
     st.stop()
@@ -479,10 +477,10 @@ if mixed_mode or pivot_mode:
         st.caption(
             "Der geladene Mechanismus enthält einen "
             "Hebel mit pivot_on (Mischerhebel). "
-            "Zusätzlich zur Zielkurve ungebremst wird "
+            "Zusätzlich zu Zielkurve 1 (curve1.csv) wird "
             "eine zweite Zielkurve für die voll "
-            "gebremste Stellung benötigt (Zielkurve "
-            "voll gebremst); die "
+            "gebremste Stellung benötigt (Zielkurve 2, "
+            "curve2.csv); die "
             "Zielkurven der übrigen Bremsstellungen "
             "werden interpoliert."
             if mixed_mode
@@ -491,7 +489,7 @@ if mixed_mode or pivot_mode:
             "Der gebremste Zustand entsteht durch "
             "Verschieben dieses Drehpunkts im "
             "definierten Raum; zusätzlich zur "
-            "Zielkurve ungebremst wird eine zweite "
+            "Zielkurve 1 (curve1.csv) wird eine zweite "
             "Zielkurve für die voll gebremste "
             "Stellung benötigt."
         )
@@ -537,7 +535,7 @@ if mixed_mode or pivot_mode:
             ]
         if braked_text is None:
             st.info(
-                "Bitte die gebremste Zielkurve "
+                "Bitte die Zielkurve 2 (curve2.csv) "
                 "hochladen oder die Beispiel-Dateien "
                 f"laden, um den {mode_label} zu "
                 "starten."
@@ -551,6 +549,9 @@ if mixed_mode or pivot_mode:
                     inputs.target_curve,
                     _target_curve_from_csv_text(
                         braked_text
+                    ),
+                    output_convention=(
+                        inputs.output_convention
                     ),
                 )
             )
@@ -579,6 +580,9 @@ if mixed_mode or pivot_mode:
                         braked_text
                     ),
                     shift_lever_id=shift_lever_id,
+                    output_convention=(
+                        inputs.output_convention
+                    ),
                 )
             )
         except WorkflowError as error:
@@ -609,10 +613,10 @@ st.caption(
     f"Einbauwinkel."
 )
 INPUT_ANGLE_COL = "Eing. (\u00b0)"
-UNBRAKED_TARGET_COL = "Ziel ungeb. (\u00b0)"
-UNBRAKED_WEIGHT_COL = "Gew. u"
-BRAKED_TARGET_COL = "Ziel geb. (\u00b0)"
-BRAKED_WEIGHT_COL = "Gew. b"
+UNBRAKED_TARGET_COL = "Ziel 1 (\u00b0)"
+UNBRAKED_WEIGHT_COL = "Gew. 1"
+BRAKED_TARGET_COL = "Ziel 2 (\u00b0)"
+BRAKED_WEIGHT_COL = "Gew. 2"
 SINGLE_TARGET_COL = "Ziel (\u00b0)"
 SINGLE_WEIGHT_COL = "Gew."
 
@@ -675,11 +679,9 @@ else:
     two_curve_editor_key = None
 
 if two_curve_mode:
-    st.header(
-        "Zielkurven ungebremst / voll gebremst"
-    )
+    st.header("Zielkurven 1 und 2")
     st.caption(
-        "Ungebremste und gebremste Zielkurve in "
+        "Zielkurve 1 und Zielkurve 2 in "
         "einer Tabelle: je St\u00fctzwinkel ein "
         "Zielwert und Gewicht pro Kurve. Eingabe-"
         "winkel m\u00fcssen aufsteigend und "
@@ -890,6 +892,9 @@ if two_curve_mode:
                     inputs.definition,
                     inputs.target_curve,
                     braked_curve,
+                    output_convention=(
+                        inputs.output_convention
+                    ),
                 )
             )
         except WorkflowError as error:
@@ -908,6 +913,9 @@ if two_curve_mode:
                     ),
                     input_angles=tuple(
                         inputs.input_angles,
+                    ),
+                    output_convention=(
+                        inputs.output_convention
                     ),
                 )
             )
@@ -1007,7 +1015,7 @@ def _braked_chart_curve():
 curve_column, weight_column = st.columns(2)
 with curve_column:
     st.subheader(
-        "Zielkurve ungebremst"
+        "Zielkurve 1"
         if mixed_mode
         else "Zielkurve"
     )
@@ -1016,7 +1024,7 @@ with curve_column:
             round(math.degrees(angle), 1)
             for angle in inputs.input_angles
         ],
-        "Ungebremst (°)": [
+        "Zielkurve 1 (°)": [
             round(math.degrees(angle), 1)
             for angle in inputs.output_angles
         ],
@@ -1029,7 +1037,7 @@ with curve_column:
         == len(inputs.input_angles)
     ):
         chart_data[
-            "Voll gebremst (°)"
+            "Zielkurve 2 (°)"
         ] = [
             round(
                 math.degrees(angle),
@@ -1039,10 +1047,10 @@ with curve_column:
                 _braked_chart_curve().output_angles
             )
         ]
-    y_columns = ["Ungebremst (°)"]
-    if "Voll gebremst (°)" in chart_data:
+    y_columns = ["Zielkurve 1 (°)"]
+    if "Zielkurve 2 (°)" in chart_data:
         y_columns.append(
-            "Voll gebremst (°)"
+            "Zielkurve 2 (°)"
         )
     st.line_chart(
         chart_data,
@@ -1058,7 +1066,7 @@ with weight_column:
             round(math.degrees(angle), 1)
             for angle in inputs.input_angles
         ],
-        "Ungebremst": list(
+        "Zielkurve 1": list(
             inputs.target_curve.weights,
         ),
     }
@@ -1070,14 +1078,14 @@ with weight_column:
         == len(inputs.input_angles)
     ):
         weight_data[
-            "Voll gebremst"
+            "Zielkurve 2"
         ] = list(
             _braked_chart_curve().weights,
         )
-    weight_y_columns = ["Ungebremst"]
-    if "Voll gebremst" in weight_data:
+    weight_y_columns = ["Zielkurve 1"]
+    if "Zielkurve 2" in weight_data:
         weight_y_columns.append(
-            "Voll gebremst"
+            "Zielkurve 2"
         )
     st.bar_chart(
         weight_data,
@@ -2096,6 +2104,9 @@ if mixed_inputs is not None:
                 inputs.definition,
                 inputs.target_curve,
                 mixed_inputs.braked,
+                output_convention=(
+                    inputs.output_convention
+                ),
             )
         )
         active_template = (
@@ -2121,6 +2132,9 @@ elif pivot_inputs is not None:
                 ),
                 input_angles=tuple(
                     inputs.input_angles,
+                ),
+                output_convention=(
+                    inputs.output_convention
                 ),
             )
         )
@@ -2500,10 +2514,10 @@ if manual_tab is not None:
                 "Eingabewinkel (°)": list(
                     manual_curve.input_angles_deg
                 ),
-                "Soll ungebremst (°)": list(
+                "Soll Zielkurve 1 (°)": list(
                     manual_curve.unbraked_deg
                 ),
-                "Soll voll gebremst (°)": list(
+                "Soll Zielkurve 2 (°)": list(
                     manual_curve.braked_deg
                 ),
                 f"Soll Bremse {brake_pct} % (°)": list(
@@ -3339,7 +3353,7 @@ elif pivot_result is not None:
             "Ist (°)",
         ]
         with chart_left:
-            st.subheader("Ungebremst")
+            st.subheader("Zielkurve 1")
             st.line_chart(
                 _result_chart_rows(
                     pivot_result
@@ -3353,7 +3367,7 @@ elif pivot_result is not None:
                 y_label="Ausgang (°)",
             )
         with chart_right:
-            st.subheader("Voll gebremst")
+            st.subheader("Zielkurve 2")
             st.line_chart(
                 _result_chart_rows(
                     pivot_result

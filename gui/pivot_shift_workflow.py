@@ -58,6 +58,11 @@ from mechanics.pivot_shift_builder import (
     PivotShiftBuilder,
     resolve_pair_ids,
 )
+from mechanism_io.csv_convention import (
+    INTERNATIONAL,
+    CsvConvention,
+    output_convention_for,
+)
 from mechanism_io.csv_reader import CsvReader
 from mechanism_io.csv_writer import CsvWriter
 from model.mechanism_definition import (
@@ -141,12 +146,20 @@ class PivotShiftInputs:
     input_angles: (
         tuple[float, ...] | None
     ) = None
+    output_convention: (
+        CsvConvention | None
+    ) = None
 
     """``input_angles`` is the motion support grid (radians)
     taken from the support points of the unbraked target curve
     (GUI pivot shift mode); ``None`` falls back to the evenly
     spaced ``MotionRange`` built from the ``motion_*_deg``
-    fields."""
+    fields.
+
+    ``output_convention`` is the CSV convention of the input
+    files (issue #152): the exported mechanism.csv is written
+    in the same convention as the inputs.  ``None`` falls back
+    to the international convention."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,6 +273,9 @@ def pivot_shift_inputs_from_parts(
     input_angles: (
         tuple[float, ...] | None
     ) = None,
+    output_convention: (
+        CsvConvention | None
+    ) = None,
 ) -> PivotShiftInputs:
     """Assemble and validate the pivot shift inputs from
     already-parsed parts (GUI workflow)."""
@@ -284,6 +300,7 @@ def pivot_shift_inputs_from_parts(
         motion_travel_deg=motion_travel_deg,
         motion_step_deg=motion_step_deg,
         input_angles=input_angles,
+        output_convention=output_convention,
     )
 
 
@@ -352,6 +369,15 @@ def load_pivot_shift_inputs(
                     ),
                     input_angles=tuple(
                         angles,
+                    ),
+                    # Issue #152: the exported mechanism.csv
+                    # uses the convention of the input files.
+                    output_convention=(
+                        output_convention_for(
+                            mechanism_path,
+                            unbraked_path,
+                            braked_path,
+                        )
                     ),
                 )
             )
@@ -769,7 +795,7 @@ def pivot_shift_result_report(
             math.radians(angle)
             for angle in unbraked_target_deg
         ),
-        label="Soll ungebremst",
+        label="Soll Zielkurve 1",
     )
     plotter.add_target_curve(
         input_rad,
@@ -777,7 +803,7 @@ def pivot_shift_result_report(
             math.radians(angle)
             for angle in braked_target_deg
         ),
-        label="Soll voll gebremst",
+        label="Soll Zielkurve 2",
     )
     if unbraked_actual_deg:
         plotter.add_actual_curve(
@@ -786,7 +812,7 @@ def pivot_shift_result_report(
                 math.radians(angle)
                 for angle in unbraked_actual_deg
             ),
-            label="Ist ungebremst",
+            label="Ist Zielkurve 1",
         )
     if braked_actual_deg:
         plotter.add_actual_curve(
@@ -795,7 +821,7 @@ def pivot_shift_result_report(
                 math.radians(angle)
                 for angle in braked_actual_deg
             ),
-            label="Ist voll gebremst",
+            label="Ist Zielkurve 2",
         )
     for state in unbraked_states:
         plotter.add_mechanism_state(state)
@@ -1162,6 +1188,13 @@ def run_pivot_shift_optimization(
         CsvWriter.write_mechanism(
             optimized_definition,
             mechanism_path,
+            # Issue #152: export in the convention of the
+            # input files.
+            convention=(
+                inputs.output_convention
+                if inputs.output_convention is not None
+                else INTERNATIONAL
+            ),
         )
         optimized_csv = mechanism_path.read_text(
             encoding="utf-8",

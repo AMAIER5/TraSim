@@ -330,10 +330,10 @@ def test_result_report_shows_mechanism_and_room():
         for series in payload["curves"]
     }
     assert {
-        "Soll ungebremst",
-        "Soll voll gebremst",
-        "Ist ungebremst",
-        "Ist voll gebremst",
+        "Soll Zielkurve 1",
+        "Soll Zielkurve 2",
+        "Ist Zielkurve 1",
+        "Ist Zielkurve 2",
     } <= labels
     # three snapshots per position
     assert len(payload["mechanism_states"]) == 6
@@ -463,7 +463,7 @@ def test_stale_weight_edit_not_reapplied_after_upload_change(
         )
         assert charts, "no bar chart captured"
         data = charts[-1]["data"]
-        return list(data["Ungebremst"])
+        return list(data["Zielkurve 1"])
 
     tester = AppTest.from_file(
         str(shim),
@@ -489,7 +489,7 @@ def test_stale_weight_edit_not_reapplied_after_upload_change(
 
     tester.session_state[str(editor.key)] = {
         "edited_rows": {
-            5: {"Gew. u": 100.0},
+            5: {"Gew. 1": 100.0},
         },
         "added_rows": [],
         "deleted_rows": [],

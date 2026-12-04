@@ -58,6 +58,11 @@ from gui.workflow import (
     _output_lever_id,
     _text_to_temp_file,
 )
+from mechanism_io.csv_convention import (
+    INTERNATIONAL,
+    CsvConvention,
+    output_convention_for,
+)
 from mechanics.mixed_brake_builder import (
     MechanismBuildError,
     MixedBrakeBuilder,
@@ -145,6 +150,9 @@ class MixedBrakeInputs:
     input_angles: (
         tuple[float, ...] | None
     ) = None
+    output_convention: (
+        CsvConvention | None
+    ) = None
 
     """
     ``input_angles`` is the motion support grid (radians)
@@ -154,6 +162,11 @@ class MixedBrakeInputs:
     ``load_mixed_brake_inputs`` with an interpolating
     curve), the motion falls back to the evenly spaced
     ``MotionRange`` built from the ``motion_*_deg`` fields.
+
+    ``output_convention`` is the CSV convention of the input
+    files (issue #152): the exported mechanism.csv is written
+    in the same convention as the inputs.  ``None`` falls back
+    to the international convention.
     """
 
 
@@ -268,6 +281,9 @@ def mixed_brake_inputs_from_parts(
     motion_start_deg: float = -10.0,
     motion_travel_deg: float = 20.0,
     motion_step_deg: float = 2.0,
+    output_convention: (
+        CsvConvention | None
+    ) = None,
 ) -> MixedBrakeInputs:
     """Build mixed brake inputs from an (edited)
     mechanism definition and the two base target
@@ -326,6 +342,7 @@ def mixed_brake_inputs_from_parts(
         brake_max_deg=math.degrees(
             brake.resolved_brake_position
         ),
+        output_convention=output_convention,
     )
 
 
@@ -395,6 +412,13 @@ def _load_mixed_brake_inputs(
         ),
         brake_max_deg=math.degrees(
             brake.resolved_brake_position
+        ),
+        # Issue #152: the exported mechanism.csv uses the
+        # convention of the input files.
+        output_convention=output_convention_for(
+            mechanism_path,
+            unbraked_path,
+            braked_path,
         ),
     )
 
@@ -1623,6 +1647,13 @@ def run_mixed_brake_optimization(
         CsvWriter.write_mechanism(
             optimized_definition,
             mechanism_path,
+            # Issue #152: export in the convention of the
+            # input files.
+            convention=(
+                inputs.output_convention
+                if inputs.output_convention is not None
+                else INTERNATIONAL
+            ),
         )
         mechanism_csv = mechanism_path.read_text(
             encoding="utf-8",

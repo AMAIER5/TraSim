@@ -217,7 +217,7 @@ def test_gui_table_shows_separate_braked_position():
     assert not app.exception, app.exception[0].value
     braked_upload = None
     for uploader in app.file_uploader:
-        if uploader.label and "voll gebremst" in str(
+        if uploader.label and "Zielkurve 2" in str(
             uploader.label,
         ):
             braked_upload = uploader
