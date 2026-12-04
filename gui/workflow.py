@@ -138,6 +138,50 @@ class OptimizationStopped(Exception):
     """
 
 
+class StagnationMonitor:
+    """Tracks the fitness history and the number of
+    generations since the last improvement while an
+    optimization runs (issue #161: stagnation counter
+    monitoring)."""
+
+    def __init__(
+        self,
+        tolerance: float = 1e-12,
+    ) -> None:
+        self._tolerance = tolerance
+        self._best = float("inf")
+        self._last_improvement = 0
+        self._history: list[float] = []
+
+    def update(
+        self,
+        generation: int,
+        best_score: float,
+    ) -> int:
+        """Record one generation and return the current
+        number of generations since the last improvement
+        (0 on the generation that improved the best
+        score)."""
+        if best_score < self._best - self._tolerance:
+            self._best = best_score
+            self._last_improvement = generation
+        self._history.append(best_score)
+        return generation - self._last_improvement
+
+    @property
+    def history(self) -> tuple[float, ...]:
+        """The best fitness per recorded generation."""
+        return tuple(self._history)
+
+    @property
+    def best_score(self) -> float:
+        return self._best
+
+    @property
+    def last_improvement_generation(self) -> int:
+        return self._last_improvement
+
+
 def store_session_state_stop_tolerant(
     key: str,
     value: object,
