@@ -7,17 +7,17 @@ column (a normal, non-mixed optimization) crashed the GUI
 with
 
     StreamlitAPIException: Data does not have a column
-    named "Voll gebremst (*)"
+    named "Zielkurve 2 (*)"
 
 because ``st.line_chart``/``st.bar_chart`` were called with
 a hardcoded y-column list that always contains the mixed
-brake column ``Voll gebremst``, even though that column is
+brake column ``Zielkurve 2``, even though that column is
 only added to the chart data in mixed mode (pivot_on).
 
 ``gui/app.py`` is a top-level Streamlit script and cannot be
 imported in tests, so this test inspects its source: the
 ``y`` argument of the chart calls must be a computed list
-(not a hardcoded list literal), and the ``Voll gebremst``
+(not a hardcoded list literal), and the ``Zielkurve 2``
 column may only be appended conditionally.
 """
 
@@ -32,8 +32,8 @@ APP_FILE = (
     / "app.py"
 )
 
-BRAKED_COLUMN = "Voll gebremst"
-BRAKED_COLUMN_DEG = "Voll gebremst (°)"
+BRAKED_COLUMN = "Zielkurve 2"
+BRAKED_COLUMN_DEG = "Zielkurve 2 (°)"
 
 
 def _app_tree() -> ast.Module:

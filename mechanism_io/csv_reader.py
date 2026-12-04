@@ -254,6 +254,15 @@ class CsvReader:
                 row.get("pivot_z_max")
             ),
             brake_position=brake_position,
+            brake_shift_x=CsvReader._parse_optional_float(
+                row.get("brake_shift_x")
+            ),
+            brake_shift_y=CsvReader._parse_optional_float(
+                row.get("brake_shift_y")
+            ),
+            brake_shift_z=CsvReader._parse_optional_float(
+                row.get("brake_shift_z")
+            ),
         )
         # Eagerly validate the optional pivot limits so an
         # inconsistent CSV fails at read time with the lever

@@ -134,6 +134,19 @@ class LeverDefinition:
     # ``None`` keeps the legacy fallback (``angle_max``).
     brake_position: float | None = None
 
+    # The braked displacement of the lever's pivot (pivot
+    # shift approach), one optional component per axis in
+    # millimetres.  Storing it in the mechanism definition
+    # keeps the brake actuation of an OPTIMIZED mechanism
+    # inside its mechanism.csv, so a later run can rebuild
+    # the braked state (and preview it) from the CSV alone.
+    # All components ``None`` mean "no stored shift" (the
+    # braked pivot coincides with the CSV pivot); a partially
+    # defined shift treats missing axes as 0.
+    brake_shift_x: float | None = None
+    brake_shift_y: float | None = None
+    brake_shift_z: float | None = None
+
     @property
     def resolved_brake_position(self) -> float:
         """The lever's fully braked position (radians).
@@ -145,6 +158,35 @@ class LeverDefinition:
         if self.brake_position is None:
             return self.angle_max
         return self.brake_position
+
+    @property
+    def brake_shift(self) -> tuple[float, float, float] | None:
+        """The lever's braked pivot displacement ``(dx, dy,
+        dz)`` in millimetres stored in the mechanism
+        definition, or ``None`` when the lever carries no
+        brake shift.  Missing single axes count as 0."""
+        if (
+            self.brake_shift_x is None
+            and self.brake_shift_y is None
+            and self.brake_shift_z is None
+        ):
+            return None
+        return (
+            self.brake_shift_x
+            if self.brake_shift_x is not None
+            else 0.0,
+            self.brake_shift_y
+            if self.brake_shift_y is not None
+            else 0.0,
+            self.brake_shift_z
+            if self.brake_shift_z is not None
+            else 0.0,
+        )
+
+    @property
+    def has_brake_shift(self) -> bool:
+        """Whether any brake-shift component is defined."""
+        return self.brake_shift is not None
 
     @property
     def pivot_limits(

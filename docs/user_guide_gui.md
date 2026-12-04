@@ -28,7 +28,16 @@ users need no Python knowledge.
      `docs/Architecture.md`, section *pivot_on
      Relationship*, and the example
      `examples/mechanism_optimized.csv`).
-   - `targetcurve.csv`: columns `input_angle,
+   - Optional columns `brake_shift_x, brake_shift_y,
+     brake_shift_z` (millimetres): the displacement of
+     the lever's pivot in the fully braked state (pivot
+     shift mode).  The optimization result writes the
+     achieved displacement of the shifted lever pair into
+     these columns, so a reloaded optimized `mechanism.csv`
+     still knows its brake actuation — the braked state is
+     shown in the preview and a new optimization starts
+     from the stored displacement.
+   - `curve1.csv` (Zielkurve 1): columns `input_angle,
      output_angle` (degrees), optional third column
      `weight` for per-support-point fitness
      weighting.
@@ -213,6 +222,12 @@ gebremst = verschobener Drehpunkt, identische Koppelstangen).
   Ist/Soll-Diagramme (ungebremst und voll gebremst); die
   optimierte Mechanik lässt sich als CSV, der Lauf als
   Debug-JSON herunterladen.
+- Die optimierte CSV enthält die erzielte Bremsbetätigung
+  in den Spalten `brake_shift_x/y/z` des Hebelpaars.
+  Lädt man diese CSV in einem neuen Lauf, wird die
+  gebremste Stellung in der Vorschau wieder dargestellt
+  und die Optimierung startet ab der gespeicherten
+  Verschiebung.
 
 ## Mischer-Modus (Bremsklappenbetätigung)
 
@@ -269,11 +284,10 @@ id,...,pivot_on
 - Beide Zielkurven werden im Dateien-Bereich der
   Sidebar ausgewählt (inhaltlich getrennt von
   den Optimierungs-Einstellungen, issue #89):
-  die **Zielkurve ungebremst**
-  (`targetcurve.csv`, Ausgangsverhalten bei 0 %
-  Bremsweg) und die **Zielkurve voll gebremst**
-  (`target_curve_braked.csv`, 100 % Bremsweg).
-  Das Auswahlfeld der gebremsten Zielkurve ist
+  **Zielkurve 1** (`curve1.csv`, Ausgangsverhalten
+  bei 0 % Bremsweg) und **Zielkurve 2**
+  (`curve2.csv`, 100 % Bremsweg).
+  Das Auswahlfeld der Zielkurve 2 ist
   ausgegraut, solange kein Mischer-Modus-
   Mechanismus (Hebel mit `pivot_on`) geladen
   wurde. Im Mischer-Modus lädt der Ausbereich
@@ -290,9 +304,9 @@ id,...,pivot_on
   den beiden Sollkurven interpoliert; die
   Optimierung bewertet den Kandidaten über
   alle so gewählten Bremsstellungen.
-- Ungebremste und gebremste Zielkurve stehen in
+- Zielkurve 1 und Zielkurve 2 stehen in
   EINER gemeinsamen editierbaren Tabelle
-  („Zielkurven ungebremst / voll gebremst“):
+  („Zielkurven 1 und 2“):
   je Stützwinkel gibt es zwei zusätzliche
   Spaltenpaare aus Zielwert und Gewicht der
   gebremsten Kurve; das Diagramm „Zielkurve“
@@ -378,7 +392,7 @@ id,...,pivot_on
 2. **GUI-Schritte:** Streamlit-App starten, dann
    `mixed_brake_mechanism.csv` als mechanism.csv
    und `target_curve_unbraked.csv` als
-   targetcurve.csv hochladen; im aufgehenden
+   Zielkurve 1 (curve1.csv) hochladen; im aufgehenden
    Ausbereich „Mischer-Modus“ entweder
    `target_curve_braked.csv` hochladen oder
    **Beispiel-Dateien laden** drücken. Beide

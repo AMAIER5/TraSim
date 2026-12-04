@@ -10,7 +10,7 @@ Regression tests for the GitHub issues #135 and #136
   support raised a ValueError inside
   ``PivotShiftOptimizer.__init__``.
 - #135 "Unbreaked target curve is not displayed correctly":
-  the same wrong braked curve made the "Voll gebremst" chart
+  the same wrong braked curve made the "Zielkurve 2" chart
   series swing to thousands of degrees, squashing the
   unbraked series onto the zero line.
 
@@ -217,15 +217,15 @@ def test_issue135_both_curves_in_degree_range(
         for chart in charts
         if chart["kind"] == "DICT"
         and any(
-            key.startswith("Ungebremst")
+            key.startswith("Zielkurve 1")
             for key in chart["data"]
         )
     )
     unbraked = curve_chart["data"][
-        "Ungebremst (°)"
+        "Zielkurve 1 (°)"
     ]
     braked = curve_chart["data"][
-        "Voll gebremst (°)"
+        "Zielkurve 2 (°)"
     ]
     assert all(
         abs(value) <= 90.0

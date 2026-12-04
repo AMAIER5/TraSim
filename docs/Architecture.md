@@ -494,6 +494,25 @@ admissible segment.
 Mechanisms without the columns keep the previous behaviour
 (default offset rooms).
 
+The ACHIEVED brake actuation is persisted inside the mechanism
+definition itself: optional CSV columns `brake_shift_x`,
+`brake_shift_y`, `brake_shift_z` (millimetres) store the
+displacement of the lever's pivot in the fully braked state
+relative to the CSV pivot (`LeverDefinition.brake_shift`;
+missing axes count as 0, all empty means "no stored shift").
+`run_pivot_shift_optimization` writes the optimized shift onto
+every lever of the shifted pair, so the resulting
+`mechanism.csv` alone is enough to rebuild the braked state
+(`PivotShiftBuilder.definition_shift` / `build_braked()`) —
+e.g. to show the braked version in the preview of a reloaded
+optimized mechanism — and `CsvParameterFactory.create_pivot_shift`
+uses the stored shift as the START value of the
+`lever.<shift_id>.shift.x/y/z` parameters (clamped into the
+room), so a follow-up optimization continues from the previous
+braked state.  The writer emits the columns only when at least
+one lever carries a shift, so mechanisms without them keep the
+previous CSV layout.
+
 End-to-end example: `examples/optimize_pivot_shift.py`
 with `examples/pivot_shift_mechanism.csv` (lever 1 and its
 torsion-coupled partner lever 3 share the pivot `(-60, 0)`;
