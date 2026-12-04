@@ -178,6 +178,29 @@ class PivotShiftBuilder:
         shift (the complete lever pair sharing the pivot)."""
         return frozenset(self._shifted_ids)
 
+    @property
+    def definition_shift(self) -> tuple[float, float, float]:
+        """The braked displacement of the pair pivot stored in
+        the mechanism definition itself (the ``brake_shift``
+        components of the shifted levers), so an optimized
+        mechanism.csv carries its brake actuation and the
+        braked state can be rebuilt from the CSV alone.
+        ``(0, 0, 0)`` when the definition stores no shift."""
+        for lever_id in sorted(self._shifted_ids):
+            shift = (
+                self._definition.get_lever(
+                    lever_id,
+                ).brake_shift
+            )
+            if shift is not None:
+                return normalize_shift(shift)
+        return (0.0, 0.0, 0.0)
+
+    def build_braked(self) -> Mechanism:
+        """Build the mechanism in the braked position stored
+        in the definition (``build(definition_shift)``)."""
+        return self.build(self.definition_shift)
+
     @staticmethod
     def _resolve_shifted_ids(
         definition: MechanismDefinition,

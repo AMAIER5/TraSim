@@ -28,6 +28,15 @@ users need no Python knowledge.
      `docs/Architecture.md`, section *pivot_on
      Relationship*, and the example
      `examples/mechanism_optimized.csv`).
+   - Optional columns `brake_shift_x, brake_shift_y,
+     brake_shift_z` (millimetres): the displacement of
+     the lever's pivot in the fully braked state (pivot
+     shift mode).  The optimization result writes the
+     achieved displacement of the shifted lever pair into
+     these columns, so a reloaded optimized `mechanism.csv`
+     still knows its brake actuation — the braked state is
+     shown in the preview and a new optimization starts
+     from the stored displacement.
    - `targetcurve.csv`: columns `input_angle,
      output_angle` (degrees), optional third column
      `weight` for per-support-point fitness
@@ -213,6 +222,12 @@ gebremst = verschobener Drehpunkt, identische Koppelstangen).
   Ist/Soll-Diagramme (ungebremst und voll gebremst); die
   optimierte Mechanik lässt sich als CSV, der Lauf als
   Debug-JSON herunterladen.
+- Die optimierte CSV enthält die erzielte Bremsbetätigung
+  in den Spalten `brake_shift_x/y/z` des Hebelpaars.
+  Lädt man diese CSV in einem neuen Lauf, wird die
+  gebremste Stellung in der Vorschau wieder dargestellt
+  und die Optimierung startet ab der gespeicherten
+  Verschiebung.
 
 ## Mischer-Modus (Bremsklappenbetätigung)
 

@@ -63,6 +63,7 @@ from gui.pivot_shift_workflow import (
     pivot_pair_candidates,
     pivot_shift_inputs_from_parts,
     pivot_shift_parameter_template,
+    pivot_shift_preview,
     run_pivot_shift_optimization,
 )
 from mechanism_io.csv_reader import CsvReader
@@ -2192,6 +2193,14 @@ with preview_tab:
             if mixed_inputs is not None
             else ""
         )
+        + (
+            " Im Pivot-Shift-Modus werden ungebremste "
+            "und gebremste Stellung (Verschiebung des "
+            "Drehpunkts aus der Mechanismus-Definition) "
+            "gemeinsam dargestellt."
+            if pivot_inputs is not None
+            else ""
+        )
     )
     if mixed_inputs is not None:
         preview_brake = st.radio(
@@ -2215,6 +2224,13 @@ with preview_tab:
                 preview_html = (
                     mixed_brake_preview(
                         mixed_inputs,
+                        active_template,
+                    )
+                )
+            elif pivot_inputs is not None:
+                preview_html = (
+                    pivot_shift_preview(
+                        pivot_inputs,
                         active_template,
                     )
                 )

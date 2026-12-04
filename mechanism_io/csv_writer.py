@@ -161,6 +161,10 @@ class CsvWriter:
             lever.has_pivot_limits
             for lever in mechanism.levers
         )
+        include_brake_shift = any(
+            lever.has_brake_shift
+            for lever in mechanism.levers
+        )
 
         with Path(path).open(
             "w",
@@ -221,6 +225,22 @@ class CsvWriter:
                         lever.brake_position is not None
                         for lever in mechanism.levers
                     )
+                    else ()
+                )
+                + (
+                    # The braked pivot displacement (pivot shift
+                    # approach) is persisted as optional per-axis
+                    # columns, but only when at least one lever
+                    # carries one, so mechanisms without it keep
+                    # the exact previous CSV layout.  This keeps
+                    # the brake actuation of an optimized
+                    # mechanism inside its mechanism.csv.
+                    (
+                        "brake_shift_x",
+                        "brake_shift_y",
+                        "brake_shift_z",
+                    )
+                    if include_brake_shift
                     else ()
                 )
             )
@@ -326,5 +346,17 @@ class CsvWriter:
                             lever.brake_position is not None
                             for lever in mechanism.levers
                         )
+                    )
+                    + tuple(
+                        "" if component is None
+                        else convention.format_float(
+                            component
+                        )
+                        for component in (
+                            lever.brake_shift_x,
+                            lever.brake_shift_y,
+                            lever.brake_shift_z,
+                        )
+                        if include_brake_shift
                     )
                 )

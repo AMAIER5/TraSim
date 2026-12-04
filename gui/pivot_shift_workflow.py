@@ -29,7 +29,7 @@ import multiprocessing
 import random
 import tempfile
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
 
@@ -56,6 +56,7 @@ from gui.workflow import (
 from mechanics.pivot_shift_builder import (
     MechanismBuildError,
     PivotShiftBuilder,
+    resolve_pair_ids,
 )
 from mechanism_io.csv_reader import CsvReader
 from mechanism_io.csv_writer import CsvWriter
@@ -97,6 +98,7 @@ __all__ = [
     "pivot_pair_candidates",
     "pivot_shift_inputs_from_parts",
     "pivot_shift_parameter_template",
+    "pivot_shift_preview",
     "pivot_shift_result_report",
     "run_pivot_shift_optimization",
     "shift_room_box",
@@ -468,6 +470,161 @@ def _evaluator(
     return optimizer.evaluate
 
 
+def pivot_shift_preview(
+    inputs: PivotShiftInputs,
+    template: ParameterSet | None = None,
+) -> str:
+    """HTML preview of the START mechanism in pivot shift
+    mode: the unbraked AND the braked position are shown
+    together with both target curves.
+
+    The braked state is the pivot displacement stored in the
+    mechanism definition (``brake_shift`` columns of an
+    optimized mechanism.csv) or, when the definition carries
+    none, the shift start values of ``template``.  This is
+    what makes the braked version of a reloaded optimized
+    mechanism visible again in the preview."""
+    if template is None:
+        template = pivot_shift_parameter_template(
+            inputs,
+        )
+    optimizer = PivotShiftOptimizer(
+        builder=PivotShiftBuilder(
+            inputs.definition,
+            shift_lever_id=inputs.shift_lever_id,
+        ),
+        simulator=MechanismSimulator(
+            motion=_motion(inputs),
+        ),
+        fitness=BrakeCurveFitness(
+            weights=(1.0, 1.0),
+            max_weight=1.0,
+        ),
+        definition=inputs.definition,
+        targets=(inputs.unbraked, inputs.braked),
+        shift_lever_id=inputs.shift_lever_id,
+        anchor_output=True,
+        reference_output_angle=(
+            _reference_output_angle(inputs)
+        ),
+    )
+    preview_definition = optimizer.apply_parameters(
+        template,
+    )
+    shift = optimizer.shift_for(template)
+    if shift == (0.0, 0.0, 0.0):
+        builder = PivotShiftBuilder(
+            preview_definition,
+            shift_lever_id=inputs.shift_lever_id,
+        )
+        shift = builder.definition_shift
+    support = tuple(optimizer.anchored_support(template))
+    shaft_offset = optimizer.drive_shaft_offset(
+        template,
+    )
+    simulator = MechanismSimulator(
+        motion=PointMotion(
+            angles=tuple(
+                angle + shaft_offset
+                for angle in support
+            ),
+        )
+    )
+    builder = PivotShiftBuilder(
+        preview_definition,
+        shift_lever_id=inputs.shift_lever_id,
+    )
+    output_offset = optimizer.output_offset(template)
+
+    def _simulate_position(
+        position: tuple[float, ...],
+    ):
+        mechanism = builder.build(position)
+        results = simulator.simulate(mechanism)
+        if not all(
+            result.success for result in results
+        ):
+            raise WorkflowError(
+                "Die Mechanik blockiert im "
+                "Bewegungsbereich; es gibt keine "
+                "vollst\u00e4ndige Simulation.",
+            )
+        _angles, outputs = _combined_curve(results)
+        actual = tuple(
+            math.degrees(value - output_offset)
+            for value in outputs
+        )
+        return actual, mechanism, results
+
+    unbraked_actual, unbraked_mechanism, unbraked_results = (
+        _simulate_position((0.0, 0.0, 0.0))
+    )
+    unbraked_states = mechanism_states_from_results(
+        unbraked_mechanism,
+        unbraked_results,
+    )
+    braked_actual: tuple[float, ...] = ()
+    braked_states: tuple = ()
+    if shift != (0.0, 0.0, 0.0):
+        try:
+            (
+                braked_actual,
+                braked_mechanism,
+                braked_results,
+            ) = _simulate_position(shift)
+        except (MechanismBuildError, WorkflowError):
+            pass
+        else:
+            braked_names = {
+                lever.id: f"Lever {lever.id} gebremst"
+                for lever in preview_definition.levers
+            }
+            braked_colors = {
+                lever.id: "#64748b"
+                for lever in preview_definition.levers
+            }
+            braked_states = (
+                mechanism_states_from_results(
+                    braked_mechanism,
+                    braked_results,
+                    lever_names=braked_names,
+                    lever_colors=braked_colors,
+                )
+            )
+    input_angles_deg = tuple(
+        math.degrees(angle) for angle in support
+    )
+    unbraked_target_deg = tuple(
+        math.degrees(value)
+        for value in inputs.unbraked.sample(
+            support,
+        ).output_angles
+    )
+    braked_target_deg = tuple(
+        math.degrees(value)
+        for value in inputs.braked.sample(
+            support,
+        ).output_angles
+    )
+    return pivot_shift_result_report(
+        input_angles_deg=input_angles_deg,
+        unbraked_target_deg=unbraked_target_deg,
+        unbraked_actual_deg=unbraked_actual,
+        braked_target_deg=braked_target_deg,
+        braked_actual_deg=braked_actual,
+        unbraked_states=unbraked_states,
+        braked_states=braked_states,
+        box=shift_room_box(
+            preview_definition,
+            inputs.shift_lever_id,
+        ),
+        title=(
+            "TraSim \u2014 Vorschau "
+            "(Startmechanik, Pivot-Shift)"
+        ),
+    )
+
+
 def _reduce_shift_to_buildable(
     optimizer: PivotShiftOptimizer,
     parameters: ParameterSet,
@@ -812,6 +969,28 @@ def run_pivot_shift_optimization(
     shift = _reduce_shift_to_buildable(
         optimizer,
         best,
+    )
+    # Keep the achieved brake actuation INSIDE the mechanism
+    # definition: the braked displacement of the pair pivot is
+    # stored on every lever of the shifted pair, so the written
+    # mechanism.csv alone suffices to rebuild (and preview) the
+    # braked state in a later run.
+    pair_ids = resolve_pair_ids(
+        optimized_definition,
+        inputs.shift_lever_id,
+    )
+    optimized_definition = MechanismDefinition(
+        tuple(
+            replace(
+                lever,
+                brake_shift_x=shift[0],
+                brake_shift_y=shift[1],
+                brake_shift_z=shift[2],
+            )
+            if lever.id in pair_ids
+            else lever
+            for lever in optimized_definition.levers
+        )
     )
     # Result curves in SHAFT coordinates: simulate the final
     # geometry with the best candidate's drive shaft offset
