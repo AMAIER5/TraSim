@@ -109,6 +109,11 @@ def gradient_deviation(
     positive deviation while a straight run through the points
     receives (nearly) zero.  Fewer than two points define no
     segment, so the deviation is zero in that case.
+
+    For a ``DiscreteTargetCurve`` each segment is weighted by
+    the mean of its two endpoint weights, so the gradient term
+    respects the per-support-point weights like the position
+    error does (issue #164).
     """
 
     if len(input_angles) < 2 or len(output_angles) < 2:
@@ -116,6 +121,8 @@ def gradient_deviation(
 
     if len(input_angles) != len(output_angles):
         return 0.0
+
+    point_weights: list[float] = []
 
     if isinstance(target, DiscreteTargetCurve):
 
@@ -143,6 +150,13 @@ def gradient_deviation(
             target_outputs.append(
                 target.output_angles[index],
             )
+            # Issue #164: the gradient term must respect the
+            # per-support-point weights as well, so a heavily
+            # weighted point also dominates the slope deviation
+            # of its adjacent segments.
+            point_weights.append(
+                target.weights[index],
+            )
 
     else:
 
@@ -153,6 +167,9 @@ def gradient_deviation(
                 tuple(input_angles),
             ).output_angles,
         )
+        point_weights = [
+            1.0 for _ in target_inputs
+        ]
 
     if len(target_inputs) < 2:
         return 0.0
@@ -167,17 +184,30 @@ def gradient_deviation(
         tuple(target_outputs),
     )
 
+    # each segment is weighted by the mean of its two endpoint
+    # weights
     total = 0.0
+    weight_total = 0.0
 
-    for actual_slope, target_slope in zip(
-        actual_slopes,
-        target_slopes,
+    for index, (actual_slope, target_slope) in enumerate(
+        zip(
+            actual_slopes,
+            target_slopes,
+        )
     ):
-        total += abs(
+        segment_weight = (
+            point_weights[index]
+            + point_weights[index + 1]
+        ) / 2.0
+        total += segment_weight * abs(
             actual_slope - target_slope
         )
+        weight_total += segment_weight
 
-    return total / len(actual_slopes)
+    if weight_total <= 0.0:
+        return 0.0
+
+    return total / weight_total
 
 
 def partial_curve_error(
