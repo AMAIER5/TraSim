@@ -32,12 +32,16 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from collections.abc import Mapping
+
 from analysis.target_curve import (
     DiscreteTargetCurve,
     TargetCurve,
 )
 from core.point3d import Point3D
+from core.vector3d import Vector3D
 from mechanics.mechanism import Mechanism
+from model.lever_definition import LeverDefinition
 
 # Line colors used for the levers in the 3D diagram.
 # Levers without an explicit color cycle through this
@@ -66,6 +70,50 @@ CURVE_COLORS: tuple[str, ...] = (
 
 
 @dataclass(frozen=True, slots=True)
+class LeverDof:
+    """
+    Admissible degrees of freedom of one lever (issue #160):
+    the allowed lever-angle segment and the min/max lever
+    length, taken from the mechanism definition.  Angles are
+    in radians, lengths in millimetres.
+    """
+
+    axis: Vector3D
+    reference_direction: Vector3D | None
+    angle_min: float
+    angle_max: float
+    length_min: float
+    length_max: float
+
+    @classmethod
+    def from_definition(
+        cls,
+        lever: LeverDefinition,
+    ) -> "LeverDof":
+        return cls(
+            axis=lever.axis,
+            reference_direction=(
+                lever.reference_direction
+            ),
+            angle_min=lever.angle_min,
+            angle_max=lever.angle_max,
+            length_min=lever.length_min,
+            length_max=lever.length_max,
+        )
+
+
+def lever_dof_map(
+    definition,
+) -> dict[int, LeverDof]:
+    """Map lever id -> ``LeverDof`` for a mechanism
+    definition (issue #160)."""
+    return {
+        lever.id: LeverDof.from_definition(lever)
+        for lever in definition.levers
+    }
+
+
+@dataclass(frozen=True, slots=True)
 class LeverPlotLine:
     """
     One lever drawn as a line from pivot to endpoint.
@@ -80,6 +128,7 @@ class LeverPlotLine:
     angle: float
     color: str
     zero_end: Point3D | None = None
+    dof: LeverDof | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +186,9 @@ class MechanismPlotState:
         ) = None,
         lever_colors: (
             dict[int, str] | None
+        ) = None,
+        lever_dof: (
+            Mapping[int, LeverDof] | None
         ) = None,
         position_label: str = "",
         position_angle: float = 0.0,
@@ -209,6 +261,11 @@ class MechanismPlotState:
                         entry.lever.end_position(
                             0.0,
                         )
+                    ),
+                    dof=(
+                        lever_dof.get(lever_id)
+                        if lever_dof is not None
+                        else None
                     ),
                 ),
             )
@@ -530,6 +587,11 @@ class CurvePlotter:
                         is not None
                         else None
                     ),
+                    "dof": (
+                        _dof_payload(lever.dof)
+                        if lever.dof is not None
+                        else None
+                    ),
                 }
                 for lever in state.levers
             ]
@@ -766,6 +828,9 @@ def mechanism_states_from_results(
     lever_colors: (
         dict[int, str] | None
     ) = None,
+    lever_dof: (
+        Mapping[int, LeverDof] | None
+    ) = None,
 ) -> tuple[
     MechanismPlotState,
     MechanismPlotState,
@@ -856,6 +921,7 @@ def mechanism_states_from_results(
                 lever_angles=lever_angles,
                 lever_names=lever_names,
                 lever_colors=lever_colors,
+                lever_dof=lever_dof,
                 position_label=label,
                 position_angle=(
                     lever_angles[drive_id]
@@ -876,6 +942,29 @@ def _point(
         "x": point.x,
         "y": point.y,
         "z": point.z,
+    }
+
+
+def _dof_payload(
+    dof: LeverDof,
+) -> dict:
+    """JSON payload of one lever's degrees of freedom
+    (issue #160); angles are converted to degrees."""
+    return {
+        "axis": [dof.axis.x, dof.axis.y, dof.axis.z],
+        "reference_direction": (
+            None
+            if dof.reference_direction is None
+            else [
+                dof.reference_direction.x,
+                dof.reference_direction.y,
+                dof.reference_direction.z,
+            ]
+        ),
+        "angle_min": math.degrees(dof.angle_min),
+        "angle_max": math.degrees(dof.angle_max),
+        "length_min": dof.length_min,
+        "length_max": dof.length_max,
     }
 
 
@@ -954,7 +1043,7 @@ p {{
     margin: 0 0 12px 0;
     color: #4b5563;
 }}
-#toggle-zero-lines {{
+#toggle-zero-lines, #toggle-dof {{
     margin: 4px 0 8px 0;
     padding: 6px 14px;
     border: 1px solid #e5e7eb;
@@ -995,6 +1084,7 @@ Winkel in Grad, L&auml;ngen in Millimetern.
 
 <h2>Hebel und Koppelstangen in drei Positionen (3D)</h2>
 <button id="toggle-zero-lines" type="button">Nullage der Winkeldefinitionen einblenden</button>
+<button id="toggle-dof" type="button">Freiheitsgrade der Hebel einblenden</button>
 <div class="plot-container">
     <div id="lever-plot"></div>
 </div>
@@ -1246,8 +1336,169 @@ function curveLayout() {{
     }};
 }}
 
+// Issue #160: degrees of freedom of each lever (allowed
+// angle range as a circular segment, min/max lever length as
+// two arcs), toggled by the "Freiheitsgrade" button.  The dof
+// are static, so the first mechanism state carries them.
+function hexToRgba(hex, alpha) {{
+    const value = hex.replace("#", "");
+    const r = parseInt(value.substring(0, 2), 16);
+    const g = parseInt(value.substring(2, 4), 16);
+    const b = parseInt(value.substring(4, 6), 16);
+    return "rgba(" + r + "," + g + "," + b + "," + alpha + ")";
+}}
+
+function normalizedAxis(axis) {{
+    const norm = Math.sqrt(
+        axis[0] * axis[0]
+        + axis[1] * axis[1]
+        + axis[2] * axis[2]
+    ) || 1.0;
+    return [axis[0] / norm, axis[1] / norm, axis[2] / norm];
+}}
+
+function autoReferenceDirection(axis) {{
+    // same rule as Lever._auto_reference_direction
+    const ax = Math.abs(axis[0]);
+    const ay = Math.abs(axis[1]);
+    const az = Math.abs(axis[2]);
+    if (ax >= ay && ax >= az) {{
+        return [0, 1, 0];
+    }}
+    if (ay >= ax && ay >= az) {{
+        return [0, 0, 1];
+    }}
+    return [1, 0, 0];
+}}
+
+function dofDirection(axis, ref, angleRad) {{
+    // Rodrigues rotation of the reference direction about
+    // the axis (same formula as Lever.end_position)
+    const c = Math.cos(angleRad);
+    const s = Math.sin(angleRad);
+    const dot =
+        axis[0] * ref[0]
+        + axis[1] * ref[1]
+        + axis[2] * ref[2];
+    const cx = axis[1] * ref[2] - axis[2] * ref[1];
+    const cy = axis[2] * ref[0] - axis[0] * ref[2];
+    const cz = axis[0] * ref[1] - axis[1] * ref[0];
+    return [
+        ref[0] * c + cx * s + axis[0] * dot * (1 - c),
+        ref[1] * c + cy * s + axis[1] * dot * (1 - c),
+        ref[2] * c + cz * s + axis[2] * dot * (1 - c)
+    ];
+}}
+
+function dofPoint(lever, angleDeg, radius) {{
+    const axis = normalizedAxis(lever.dof.axis);
+    const ref = lever.dof.reference_direction
+        || autoReferenceDirection(axis);
+    const direction = dofDirection(
+        axis,
+        ref,
+        angleDeg * Math.PI / 180.0
+    );
+    return [
+        lever.pivot.x + direction[0] * radius,
+        lever.pivot.y + direction[1] * radius,
+        lever.pivot.z + direction[2] * radius
+    ];
+}}
+
+function dofTraces() {{
+    const traces = [];
+    const states = data.mechanism_states || [];
+    if (states.length === 0) {{
+        return traces;
+    }}
+    const steps = 32;
+    for (const lever of states[0].levers) {{
+        if (!lever.dof) {{
+            continue;
+        }}
+        const a0 = lever.dof.angle_min;
+        const a1 = lever.dof.angle_max;
+        const rMin = lever.dof.length_min;
+        const rMax = lever.dof.length_max;
+        // filled circular segment of the allowed angle range
+        // at the maximum lever length
+        const sectorX = [lever.pivot.x];
+        const sectorY = [lever.pivot.y];
+        const sectorZ = [lever.pivot.z];
+        for (let i = 0; i <= steps; i += 1) {{
+            const angle = a0 + (a1 - a0) * i / steps;
+            const point = dofPoint(lever, angle, rMax);
+            sectorX.push(point[0]);
+            sectorY.push(point[1]);
+            sectorZ.push(point[2]);
+        }}
+        traces.push({{
+            type: "scatter3d",
+            mode: "lines",
+            x: sectorX,
+            y: sectorY,
+            z: sectorZ,
+            name: "Freiheitsgrad " + lever.name,
+            legendgroup: "dof",
+            showlegend: false,
+            visible: false,
+            fill: "toself",
+            fillcolor: hexToRgba(lever.color, 0.15),
+            line: {{
+                color: hexToRgba(lever.color, 0.8),
+                width: 2
+            }},
+            hovertemplate:
+                "Freiheitsgrad " + lever.name +
+                "<br>Winkelbereich: " +
+                a0.toFixed(1) + "&deg; bis " +
+                a1.toFixed(1) + "&deg;" +
+                "<br>L&auml;nge: " + rMin.toFixed(1) +
+                " bis " + rMax.toFixed(1) + " mm" +
+                "<extra></extra>"
+        }});
+        // arcs at the minimum and maximum lever length
+        const arcX = [];
+        const arcY = [];
+        const arcZ = [];
+        for (let i = 0; i <= steps; i += 1) {{
+            const angle = a0 + (a1 - a0) * i / steps;
+            const minPoint = dofPoint(lever, angle, rMin);
+            const maxPoint = dofPoint(lever, angle, rMax);
+            arcX.push(minPoint[0], maxPoint[0], null);
+            arcY.push(minPoint[1], maxPoint[1], null);
+            arcZ.push(minPoint[2], maxPoint[2], null);
+        }}
+        traces.push({{
+            type: "scatter3d",
+            mode: "lines",
+            x: arcX,
+            y: arcY,
+            z: arcZ,
+            name: "L&auml;ngenfreiheitsgrad " + lever.name,
+            legendgroup: "dof",
+            showlegend: false,
+            visible: false,
+            line: {{
+                color: hexToRgba(lever.color, 0.9),
+                width: 3,
+                dash: "dot"
+            }},
+            hovertemplate:
+                "L&auml;ngenfreiheitsgrad " + lever.name +
+                "<br>min " + rMin.toFixed(1) + " mm, max " +
+                rMax.toFixed(1) + " mm" +
+                "<extra></extra>"
+        }});
+    }}
+    return traces;
+}}
+
 const leverTracesData = leverTraces().concat(
     boxTraces()
+).concat(
+    dofTraces()
 );
 
 Plotly.newPlot(
@@ -1289,6 +1540,39 @@ toggleZeroButton.addEventListener("click", function () {{
     toggleZeroButton.textContent = zeroLinesVisible
         ? "Nullage der Winkeldefinitionen ausblenden"
         : "Nullage der Winkeldefinitionen einblenden";
+}});
+
+const toggleDofButton = document.getElementById(
+    "toggle-dof"
+);
+let dofVisible = false;
+
+const dofIndices = [];
+for (
+    let index = 0;
+    index < leverTracesData.length;
+    index += 1
+) {{
+    if (
+        leverTracesData[index].legendgroup === "dof"
+    ) {{
+        dofIndices.push(index);
+    }}
+}}
+
+toggleDofButton.addEventListener("click", function () {{
+    dofVisible = !dofVisible;
+    const visibility = dofVisible ? true : false;
+    if (dofIndices.length > 0) {{
+        Plotly.restyle(
+            "lever-plot",
+            {{ visible: visibility }},
+            dofIndices
+        );
+    }}
+    toggleDofButton.textContent = dofVisible
+        ? "Freiheitsgrade der Hebel ausblenden"
+        : "Freiheitsgrade der Hebel einblenden";
 }});
 
 Plotly.newPlot(
