@@ -470,13 +470,17 @@ def _read_csv_points(
         for row in reader:
             input_angles.append(
                 radians(
-                    float(row["input_angle"])
+                    convention.parse_float(
+                        row["input_angle"]
+                    )
                 )
             )
 
             output_angles.append(
                 radians(
-                    float(row["output_angle"])
+                    convention.parse_float(
+                        row["output_angle"]
+                    )
                 )
             )
 

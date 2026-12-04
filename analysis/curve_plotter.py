@@ -565,6 +565,13 @@ class CurvePlotter:
             }
             for box in self._boxes
         ]
+        curve_payloads = [
+            _series_payload(series)
+            for series in (
+                self._curve_series()
+            )
+            if series is not None
+        ]
         return {
             "title": self._title,
             "mechanism_states": mechanism_states,
@@ -572,13 +579,18 @@ class CurvePlotter:
             "initial_camera": (
                 self._initial_camera()
             ),
-            "curves": [
-                _series_payload(series)
-                for series in (
-                    self._curve_series()
-                )
-                if series is not None
-            ],
+            "curves": curve_payloads,
+            # Issue #156: the initial axis ranges cover ALL
+            # curve series (target AND actual), so the complete
+            # diagram is visible without pressing autoscale.
+            "curve_x_range": _axis_range(
+                curve_payloads,
+                "input_angles",
+            ),
+            "curve_y_range": _axis_range(
+                curve_payloads,
+                "output_angles",
+            ),
         }
 
     def _curve_series(
@@ -865,6 +877,27 @@ def _point(
         "y": point.y,
         "z": point.z,
     }
+
+
+def _axis_range(
+    payloads: list[dict],
+    key: str,
+) -> list[float] | None:
+    """Min/max range (with a small padding) over one angle
+    column of ALL curve series, or ``None`` when no series
+    carries values (the plot then autoranges)."""
+    values = [
+        value
+        for payload in payloads
+        for value in payload[key]
+        if value is not None
+    ]
+    if not values:
+        return None
+    low = min(values)
+    high = max(values)
+    pad = 0.05 * (high - low) if high > low else 0.5
+    return [low - pad, high + pad]
 
 
 def _series_payload(
@@ -1165,14 +1198,22 @@ function curveTraces() {{
     return traces;
 }}
 
-function targetRange(index) {{
+function axisRange(rangeKey, index) {{
+    // Issue #156: the initial range comes from the server
+    // (data.curve_x_range / data.curve_y_range) and covers ALL
+    // curve series (Soll and Ist), so the full diagram is
+    // visible immediately without pressing autoscale.
+    const preset = data[rangeKey];
+    if (preset) {{
+        return preset;
+    }}
     let min = null;
     let max = null;
     for (const series of data.curves) {{
-        if (series.label.indexOf("Soll") !== 0) {{
-            continue;
-        }}
         for (const value of series[index]) {{
+            if (value === null || isNaN(value)) {{
+                continue;
+            }}
             if (min === null || value < min) {{
                 min = value;
             }}
@@ -1184,7 +1225,8 @@ function targetRange(index) {{
     if (min === null || max === null) {{
         return undefined;
     }}
-    return [min, max];
+    const pad = 0.05 * (max - min);
+    return [min - pad, max + pad];
 }}
 
 function curveLayout() {{
@@ -1194,12 +1236,12 @@ function curveLayout() {{
         xaxis: {{
             title: {{ text: "Eingangswinkel [&deg;]" }},
             zeroline: false,
-            range: targetRange("input_angles")
+            range: axisRange("curve_x_range", "input_angles")
         }},
         yaxis: {{
             title: {{ text: "Ausgangswinkel [&deg;]" }},
             zeroline: false,
-            range: targetRange("output_angles")
+            range: axisRange("curve_y_range", "output_angles")
         }}
     }};
 }}

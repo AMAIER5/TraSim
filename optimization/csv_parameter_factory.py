@@ -291,18 +291,31 @@ class CsvParameterFactory:
                 for axis in ("x", "y", "z")
             )
         ]
-        for name, bounds in (
+        # A brake shift stored in the mechanism definition (e.g.
+        # from an earlier optimization run) becomes the START
+        # value of the shift parameters, clamped into the room,
+        # so a new run continues from the previous braked state
+        # instead of always starting unbraked at 0.
+        stored_shift = (
+            leader.brake_shift
+            if leader.brake_shift is not None
+            else (0.0, 0.0, 0.0)
+        )
+        for name, bounds, start in (
             (
                 f"lever.{shift_lever_id}.shift.x",
                 shift_x_bounds,
+                stored_shift[0],
             ),
             (
                 f"lever.{shift_lever_id}.shift.y",
                 shift_y_bounds,
+                stored_shift[1],
             ),
             (
                 f"lever.{shift_lever_id}.shift.z",
                 shift_z_bounds,
+                stored_shift[2],
             ),
         ):
             parameters.append(
@@ -310,7 +323,10 @@ class CsvParameterFactory:
                     name=name,
                     minimum=bounds[0],
                     maximum=bounds[1],
-                    value=0.0,
+                    value=min(
+                        max(start, bounds[0]),
+                        bounds[1],
+                    ),
                 )
             )
         return ParameterSet(

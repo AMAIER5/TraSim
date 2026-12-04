@@ -123,6 +123,20 @@ def detect_convention(
     return INTERNATIONAL
 
 
+def output_convention_for(
+    *paths: str | Path,
+) -> CsvConvention:
+    """The convention an EXPORTED file should use when it is
+    derived from the given input files (issue #152): the
+    German convention when ANY input file uses it, otherwise
+    the international convention.  This way an exported
+    mechanism.csv is formatted like its input."""
+    for path in paths:
+        if detect_convention(path).is_german:
+            return GERMAN
+    return INTERNATIONAL
+
+
 def sniff_delimiter(
     first_line: str,
 ) -> str:
