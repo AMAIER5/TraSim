@@ -55,6 +55,7 @@ from analysis.curve_fitness import (
 )
 from analysis.curve_plotter import (
     CurvePlotter,
+    lever_dof_map,
     mechanism_states_from_results,
 )
 from analysis.target_curve import (
@@ -1383,6 +1384,7 @@ def build_report_html(
     for state in mechanism_states_from_results(
         mechanism,
         results,
+        lever_dof=lever_dof_map(inputs.definition),
     ):
         plotter.add_mechanism_state(state)
     return plotter.build_html()

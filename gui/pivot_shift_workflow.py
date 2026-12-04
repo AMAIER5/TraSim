@@ -39,6 +39,7 @@ from analysis.brake_curve_fitness import (
 from analysis.curve_plotter import (
     BoxPlot,
     CurvePlotter,
+    lever_dof_map,
     mechanism_states_from_results,
 )
 from analysis.target_curve import TargetCurve
@@ -632,6 +633,7 @@ def pivot_shift_preview(
     unbraked_states = mechanism_states_from_results(
         unbraked_mechanism,
         unbraked_results,
+        lever_dof=lever_dof_map(preview_definition),
     )
     braked_actual: tuple[float, ...] = ()
     braked_states: tuple = ()
@@ -659,6 +661,9 @@ def pivot_shift_preview(
                     braked_results,
                     lever_names=braked_names,
                     lever_colors=braked_colors,
+                    lever_dof=lever_dof_map(
+                        preview_definition
+                    ),
                 )
             )
     input_angles_deg = tuple(
@@ -1164,6 +1169,9 @@ def run_pivot_shift_optimization(
             mechanism_states_from_results(
                 mechanisms[0],
                 unbraked_results,
+                lever_dof=lever_dof_map(
+                    optimized_definition
+                ),
             )
         )
     braked_states = ()
@@ -1190,6 +1198,9 @@ def run_pivot_shift_optimization(
                 ),
                 lever_colors=(
                     braked_lever_colors
+                ),
+                lever_dof=lever_dof_map(
+                    optimized_definition
                 ),
             )
         )

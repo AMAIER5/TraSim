@@ -40,6 +40,7 @@ from analysis.brake_grid import (
 from analysis.curve_plotter import (
     CurvePlotter,
     MechanismPlotState,
+    lever_dof_map,
     mechanism_states_from_results,
 )
 from analysis.endpoint_constraint import (
@@ -1127,6 +1128,7 @@ def build_mixed_brake_grid(
                 states=mechanism_states_from_results(
                     mechanism,
                     results,
+                    lever_dof=lever_dof_map(definition),
                 ),
             )
         )
