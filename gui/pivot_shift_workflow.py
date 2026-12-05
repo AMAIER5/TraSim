@@ -618,13 +618,18 @@ def pivot_shift_preview(
     shaft_offset = optimizer.drive_shaft_offset(
         template,
     )
+    # ``anchored_support`` is already in the drive lever's own
+    # angle frame (shaft angle + offset); applying the offset
+    # again would run the drive lever outside its angle range
+    # and falsely report a blocking mechanism.
     simulator = MechanismSimulator(
-        motion=PointMotion(
-            angles=tuple(
-                angle + shaft_offset
-                for angle in support
-            ),
-        )
+        motion=PointMotion(angles=support),
+    )
+    # The report stays in shaft coordinates (the input axis of
+    # the target curves).
+    shaft_support = tuple(
+        angle - shaft_offset
+        for angle in support
     )
     builder = PivotShiftBuilder(
         preview_definition,
@@ -692,18 +697,18 @@ def pivot_shift_preview(
                 )
             )
     input_angles_deg = tuple(
-        math.degrees(angle) for angle in support
+        math.degrees(angle) for angle in shaft_support
     )
     unbraked_target_deg = tuple(
         math.degrees(value)
         for value in inputs.unbraked.sample(
-            support,
+            shaft_support,
         ).output_angles
     )
     braked_target_deg = tuple(
         math.degrees(value)
         for value in inputs.braked.sample(
-            support,
+            shaft_support,
         ).output_angles
     )
     return pivot_shift_result_report(
