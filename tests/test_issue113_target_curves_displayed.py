@@ -219,49 +219,52 @@ def test_report_shows_target_curves_of_all_brake_positions():
     assert payload["mechanism_states"]
 
 
-def test_result_tab_falls_back_to_full_report():
+def test_result_tab_has_variant_switch_and_no_preview_tab():
     """gui/app.py is a top-level Streamlit script and cannot
-    be imported, so inspect its AST: the mixed result tab's
-    ``if result_state is not None:`` branch must have an
-    ``else`` that renders the overall ``mixed_result.html``
-    report when the selected brake position cannot be built
-    (issue #113)."""
+    be imported, so inspect its AST (issue #168): the result
+    tab must offer a segmented control switching between
+    "initial" and "optimiert", and the "Vorschau" tab must be
+    gone."""
     tree = ast.parse(APP_FILE.read_text(encoding="utf-8"))
-    fallback = None
+    variant_switch = None
+    preview_tab = None
     for node in ast.walk(tree):
-        if not isinstance(node, ast.If):
-            continue
-        test = node.test
-        if not (
-            isinstance(test, ast.Compare)
-            and isinstance(test.left, ast.Name)
-            and test.left.id == "result_state"
-            and any(
-                isinstance(op, ast.IsNot)
-                for op in test.ops
-            )
-        ):
-            continue
-        for stmt in node.orelse:
-            if isinstance(stmt, ast.Expr) and isinstance(
-                stmt.value, ast.Call
+        if isinstance(node, ast.Call):
+            func = node.func
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr == "segmented_control"
             ):
-                call = stmt.value
-                func = call.func
-                if (
-                    isinstance(func, ast.Attribute)
-                    and func.attr == "iframe"
-                    and call.args
-                    and isinstance(call.args[0], ast.Attribute)
-                    and call.args[0].attr == "html"
-                    and isinstance(
-                        call.args[0].value, ast.Name
-                    )
-                    and call.args[0].value.id == "mixed_result"
-                ):
-                    fallback = call
-    assert fallback is not None, (
-        "the mixed result tab must fall back to "
-        "st.iframe(mixed_result.html, ...) when the "
-        "selected brake position cannot be built (issue #113)"
+                for keyword in node.keywords:
+                    if keyword.arg == "options" and isinstance(
+                        keyword.value, ast.List
+                    ):
+                        values = [
+                            element.value
+                            for element in keyword.value.elts
+                            if isinstance(
+                                element, ast.Constant
+                            )
+                        ]
+                        if values == ["initial", "optimiert"]:
+                            variant_switch = node
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr == "tabs"
+            ):
+                for arg in node.args:
+                    if isinstance(arg, ast.List):
+                        labels = [
+                            element.value
+                            for element in arg.elts
+                            if isinstance(element, ast.Constant)
+                        ]
+                        if "Vorschau" in labels:
+                            preview_tab = node
+    assert variant_switch is not None, (
+        "the result tab must offer a segmented control with "
+        "options ['initial', 'optimiert'] (issue #168)"
+    )
+    assert preview_tab is None, (
+        "the 'Vorschau' tab must be removed (issue #168)"
     )
