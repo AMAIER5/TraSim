@@ -286,3 +286,62 @@ def test_issue136_optimization_starts(tmp_path):
     tail = result_text.split(marker, 1)[1]
     value = float(tail.split()[0].strip())
     assert value < 90000.0
+
+
+def test_issue170_pivot_shift_table_only_in_pivot_mode():
+    """Issue #170: gui/app.py must render the
+    "Drehpunktverschiebung" table (pivot room limits plus
+    brake_shift, initial and optimized) guarded by
+    ``pivot_inputs is not None``, i.e. only in pivot shift
+    mode, between the mechanism table and the adopt-all
+    button."""
+    import ast
+
+    app_file = REPO_ROOT / "gui" / "app.py"
+    tree = ast.parse(
+        app_file.read_text(encoding="utf-8")
+    )
+    table_call = None
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If):
+            continue
+        test = node.test
+        is_pivot_guard = (
+            isinstance(test, ast.Name)
+            and test.id == "pivot_inputs"
+        ) or (
+            isinstance(test, ast.Compare)
+            and isinstance(test.left, ast.Name)
+            and test.left.id == "pivot_inputs"
+            and any(
+                isinstance(op, ast.IsNot)
+                for op in test.ops
+            )
+        )
+        if not is_pivot_guard:
+            continue
+        for stmt in ast.walk(node):
+            if (
+                isinstance(stmt, ast.Call)
+                and isinstance(stmt.func, ast.Attribute)
+                and stmt.func.attr == "table"
+            ):
+                table_call = stmt
+    assert table_call is not None, (
+        "a st.table call guarded by 'if pivot_inputs is not "
+        "None' must render the pivot shifting parameters "
+        "(issue #170)"
+    )
+    source = app_file.read_text(encoding="utf-8")
+    for column in (
+        "pivot_x_min",
+        "pivot_x_max",
+        "pivot_y_min",
+        "pivot_y_max",
+        "pivot_z_min",
+        "pivot_z_max",
+        "brake_shift_x",
+        "brake_shift_y",
+        "brake_shift_z",
+    ):
+        assert column in source
