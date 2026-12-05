@@ -51,12 +51,10 @@ from gui.debug_export import (
 )
 from gui.mixed_brake_workflow import (
     MixedBrakeSettings,
-    build_mixed_brake_state,
     mixed_brake_inputs_from_parts,
     mixed_brake_parameter_template,
     mixed_brake_preview,
     run_mixed_brake_optimization,
-    single_brake_position_report,
 )
 from gui.pivot_shift_workflow import (
     PivotShiftSettings,
@@ -1409,10 +1407,6 @@ if (
         "intermediate_best",
         None,
     )
-    st.session_state.pop(
-        "preview_html",
-        None,
-    )
 
 
 base_rows = st.session_state[
@@ -2100,142 +2094,12 @@ elif pivot_inputs is not None:
         st.stop()
 
 if mixed_inputs is not None:
-    preview_tab, manual_tab, result_tab = st.tabs(
-        ["Vorschau", "Manuelle Optimierung", "Ergebnis"]
+    manual_tab, result_tab = st.tabs(
+        ["Manuelle Optimierung", "Ergebnis"]
     )
 else:
-    preview_tab, result_tab = st.tabs(
-        ["Vorschau", "Ergebnis"]
-    )
+    (result_tab,) = st.tabs(["Ergebnis"])
     manual_tab = None
-
-PREVIEW_BRAKE_KEY = (
-    "mixed_preview_brake_position"
-)
-
-
-# Issue #171: only the two limit brake positions (unbraked
-# 0 % and fully braked 100 %) are optimized; interpolated
-# intermediate positions are removed.
-BRAKE_POSITIONS = (0, 100)
-
-with preview_tab:
-    st.subheader("Vorschau")
-    st.caption(
-        "Simulation des Startmechanismus mit der "
-        "geladenen Zielkurve."
-        + (
-            " Im Mischer-Modus wird der "
-            "Mechanismus-Snapshot der gewählten "
-            "Bremsstellung dargestellt."
-            if mixed_inputs is not None
-            else ""
-        )
-        + (
-            " Im Pivot-Shift-Modus werden ungebremste "
-            "und gebremste Stellung (Verschiebung des "
-            "Drehpunkts aus der Mechanismus-Definition) "
-            "gemeinsam dargestellt."
-            if pivot_inputs is not None
-            else ""
-        )
-    )
-    if mixed_inputs is not None:
-        preview_brake = st.radio(
-            "Bremsstellung",
-            options=BRAKE_POSITIONS,
-            format_func=(
-                lambda value: f"{value} %"
-            ),
-            horizontal=True,
-            key=PREVIEW_BRAKE_KEY,
-        )
-    refresh_preview = st.button(
-        "Vorschau aktualisieren",
-        key="refresh_preview_button",
-    )
-    if refresh_preview:
-        try:
-            if (
-                mixed_inputs is not None
-            ):
-                preview_html = (
-                    mixed_brake_preview(
-                        mixed_inputs,
-                        active_template,
-                    )
-                )
-            elif pivot_inputs is not None:
-                preview_html = (
-                    pivot_shift_preview(
-                        pivot_inputs,
-                        active_template,
-                    )
-                )
-            else:
-                preview_html = preview(
-                    inputs,
-                    active_template,
-                )
-        except WorkflowError as error:
-            st.session_state.pop(
-                "preview_html",
-                None,
-            )
-            st.error(str(error))
-        else:
-            st.session_state["preview_html"] = (
-                preview_html
-            )
-    preview_html = st.session_state.get(
-        "preview_html",
-    )
-    if preview_html:
-        if mixed_inputs is not None:
-            try:
-                preview_state = (
-                    build_mixed_brake_state(
-                        mixed_inputs,
-                        active_template,
-                        brake_fraction=(
-                            preview_brake
-                            / 100.0
-                        ),
-                    )
-                )
-            except WorkflowError as error:
-                st.error(str(error))
-                preview_state = None
-            if preview_state is not None:
-                st.iframe(
-                    single_brake_position_report(
-                        (
-                            "TraSim — Vorschau "
-                            "(Startmechanismus, "
-                            f"Bremsstellung "
-                            f"{preview_brake} %)"
-                        ),
-                        preview_state,
-                        show_actual=True,
-                    ),
-                    height=REPORT_IFRAME_HEIGHT,
-                )
-            else:
-                st.iframe(
-                    preview_html,
-                    height=REPORT_IFRAME_HEIGHT,
-                )
-        else:
-            st.iframe(
-                preview_html,
-                height=REPORT_IFRAME_HEIGHT,
-            )
-    else:
-        st.info(
-            "„Vorschau aktualisieren“ klicken, um "
-            "die geladene Mechanik und die "
-            "Zielkurve darzustellen."
-        )
 
 if manual_tab is not None:
     with manual_tab:
@@ -3106,11 +2970,6 @@ def _debug_download_data() -> str:
         extra["motion_step_deg"] = (
             mixed_inputs.motion_step_deg
         )
-        extra["result_brake_position_percent"] = (
-            st.session_state.get(
-                "mixed_result_brake_position"
-            )
-        )
         optimized_definition = (
             mixed_result.optimized_definition
             if mixed_result is not None
@@ -3219,50 +3078,19 @@ if mixed_result is not None:
                 x_label="Generation",
                 y_label="Fitness",
             )
-        result_brake = st.radio(
-            "Bremsstellung",
-            options=BRAKE_POSITIONS,
-            format_func=(
-                lambda value: f"{value} %"
+        # Issue #168: direct comparison - switch between the
+        # initial and the optimized variant in the result.
+        variant = st.segmented_control(
+            "Variante",
+            options=["initial", "optimiert"],
+            default="optimiert",
+            key="mixed_result_variant",
+            help=(
+                "Wechselt zwischen Startmechanismus "
+                "(initial) und optimierter Geometrie "
+                "(optimiert)."
             ),
-            horizontal=True,
-            key="mixed_result_brake_position",
         )
-        try:
-            if (
-                mixed_result.optimized_definition
-                is not None
-            ):
-                result_inputs = (
-                    mixed_brake_inputs_from_parts(
-                        (
-                            mixed_result
-                            .optimized_definition
-                        ),
-                        mixed_inputs.unbraked,
-                        mixed_inputs.braked,
-                    )
-                )
-                result_template = (
-                    mixed_brake_parameter_template(
-                        result_inputs
-                    )
-                )
-                result_state = (
-                    build_mixed_brake_state(
-                        result_inputs,
-                        result_template,
-                        brake_fraction=(
-                            result_brake
-                            / 100.0
-                        ),
-                    )
-                )
-            else:
-                result_state = None
-        except WorkflowError as error:
-            st.error(str(error))
-            result_state = None
         st.download_button(
             "Ergebnis-HTML herunterladen",
             data=mixed_result.html,
@@ -3287,25 +3115,20 @@ if mixed_result is not None:
                 ),
                 mime="text/csv",
             )
-        if result_state is not None:
-            st.iframe(
-                single_brake_position_report(
-                    (
-                        "TraSim — Ergebnis "
-                        "(optimierte Geometrie, "
-                        f"Bremsstellung "
-                        f"{result_brake} %)"
-                    ),
-                    result_state,
-                    show_actual=True,
-                ),
-                height=REPORT_IFRAME_HEIGHT,
-            )
+        if variant == "initial":
+            try:
+                initial_html = mixed_brake_preview(
+                    mixed_inputs,
+                    active_template,
+                )
+            except WorkflowError as error:
+                st.error(str(error))
+            else:
+                st.iframe(
+                    initial_html,
+                    height=REPORT_IFRAME_HEIGHT,
+                )
         else:
-            # The selected brake position cannot be built
-            # (issue #113): fall back to the overall report,
-            # which still shows the target curves of every
-            # brake position, instead of showing no curve.
             st.iframe(
                 mixed_result.html,
                 height=REPORT_IFRAME_HEIGHT,
@@ -3339,93 +3162,120 @@ elif pivot_result is not None:
                 x_label="Generation",
                 y_label="Fitness",
             )
-        chart_left, chart_right = st.columns(2)
-
-        def _result_chart_rows(
-            target_deg,
-            actual_deg,
-        ):
-            actual = list(actual_deg)
-            return [
-                {
-                    "Eing. (°)": angle,
-                    "Ziel (°)": target,
-                    "Ist (°)": (
-                        actual[index]
-                        if index < len(actual)
-                        else None
-                    ),
-                }
-                for index, (
-                    angle,
-                    target,
-                ) in enumerate(
-                    zip(
-                        pivot_result
-                        .input_angles_deg,
-                        target_deg,
-                    )
+        # Issue #168: direct comparison - switch between
+        # the initial and the optimized variant.
+        variant = st.segmented_control(
+            "Variante",
+            options=["initial", "optimiert"],
+            default="optimiert",
+            key="pivot_result_variant",
+            help=(
+                "Wechselt zwischen Startmechanismus "
+                "(initial) und optimierter Geometrie "
+                "(optimiert)."
+            ),
+        )
+        if variant == "initial":
+            try:
+                initial_html = pivot_shift_preview(
+                    pivot_inputs,
+                    active_template,
                 )
-            ]
+            except WorkflowError as error:
+                st.error(str(error))
+            else:
+                st.iframe(
+                    initial_html,
+                    height=REPORT_IFRAME_HEIGHT,
+                )
+        else:
+            chart_left, chart_right = st.columns(2)
 
-        target_actual_columns = [
-            "Ziel (°)",
-            "Ist (°)",
-        ]
-        with chart_left:
-            st.subheader("Zielkurve 1")
-            st.line_chart(
-                _result_chart_rows(
-                    pivot_result
-                    .unbraked_target_deg,
-                    pivot_result
-                    .unbraked_actual_deg,
-                ),
-                x="Eing. (°)",
-                y=target_actual_columns,
-                x_label="Eing. (°)",
-                y_label="Ausgang (°)",
-            )
-        with chart_right:
-            st.subheader("Zielkurve 2")
-            st.line_chart(
-                _result_chart_rows(
-                    pivot_result
-                    .braked_target_deg,
-                    pivot_result
-                    .braked_actual_deg,
-                ),
-                x="Eing. (°)",
-                y=target_actual_columns,
-                x_label="Eing. (°)",
-                y_label="Ausgang (°)",
-            )
-        # Issue #140: the optimized mechanism must be
-        # displayed again under the achieved target
-        # curves - in the unbraked AND the braked
-        # position, together with the shift room of the
-        # pair pivot drawn as a box.
-        if pivot_result.html:
-            st.download_button(
-                "Ergebnis-HTML herunterladen",
-                data=pivot_result.html,
-                file_name=(
-                    "pivot_shift_result.html"
-                ),
-                mime="text/html",
-            )
-            st.iframe(
-                pivot_result.html,
-                height=REPORT_IFRAME_HEIGHT,
-            )
-        if not pivot_result.braked_buildable:
-            st.warning(
-                "Die gebremste Stellung des besten "
-                "Kandidaten konnte nicht aufgebaut "
-                "werden; die Verschiebung wurde "
-                "reduziert und es gilt der "
-                "reduzierte Zustand."
-            )
+            def _result_chart_rows(
+                target_deg,
+                actual_deg,
+            ):
+                actual = list(actual_deg)
+                return [
+                    {
+                        "Eing. (°)": angle,
+                        "Ziel (°)": target,
+                        "Ist (°)": (
+                            actual[index]
+                            if index < len(actual)
+                            else None
+                        ),
+                    }
+                    for index, (
+                        angle,
+                        target,
+                    ) in enumerate(
+                        zip(
+                            pivot_result
+                            .input_angles_deg,
+                            target_deg,
+                        )
+                    )
+                ]
+
+            target_actual_columns = [
+                "Ziel (°)",
+                "Ist (°)",
+            ]
+            with chart_left:
+                st.subheader("Zielkurve 1")
+                st.line_chart(
+                    _result_chart_rows(
+                        pivot_result
+                        .unbraked_target_deg,
+                        pivot_result
+                        .unbraked_actual_deg,
+                    ),
+                    x="Eing. (°)",
+                    y=target_actual_columns,
+                    x_label="Eing. (°)",
+                    y_label="Ausgang (°)",
+                )
+            with chart_right:
+                st.subheader("Zielkurve 2")
+                st.line_chart(
+                    _result_chart_rows(
+                        pivot_result
+                        .braked_target_deg,
+                        pivot_result
+                        .braked_actual_deg,
+                    ),
+                    x="Eing. (°)",
+                    y=target_actual_columns,
+                    x_label="Eing. (°)",
+                    y_label="Ausgang (°)",
+                )
+            # Issue #140: the optimized mechanism must be
+            # displayed again under the achieved target
+            # curves - in the unbraked AND the braked
+            # position, together with the shift room of the
+            # pair pivot drawn as a box.
+            if pivot_result.html:
+                st.download_button(
+                    "Ergebnis-HTML herunterladen",
+                    data=pivot_result.html,
+                    file_name=(
+                        "pivot_shift_result.html"
+                    ),
+                    mime="text/html",
+                )
+                st.iframe(
+                    pivot_result.html,
+                    height=REPORT_IFRAME_HEIGHT,
+                )
+            if not pivot_result.braked_buildable:
+                st.warning(
+                    "Die gebremste Stellung des besten "
+                    "Kandidaten konnte nicht aufgebaut "
+                    "werden; die Verschiebung wurde "
+                    "reduziert und es gilt der "
+                    "reduzierte Zustand."
+                )
         st.download_button(
             "Debug-Datei herunterladen (JSON)",
             data=_debug_download_data(),
@@ -3464,6 +3314,19 @@ elif result is not None:
                 x_label="Generation",
                 y_label="Fitness",
             )
+        # Issue #168: direct comparison - switch between the
+        # initial and the optimized variant in the result.
+        variant = st.segmented_control(
+            "Variante",
+            options=["initial", "optimiert"],
+            default="optimiert",
+            key="result_variant",
+            help=(
+                "Wechselt zwischen Startmechanismus "
+                "(initial) und optimierter Geometrie "
+                "(optimiert)."
+            ),
+        )
         st.download_button(
             "Ergebnis-HTML herunterladen",
             data=result.html,
@@ -3487,10 +3350,24 @@ elif result is not None:
             ),
             mime="text/csv",
         )
-        st.iframe(
-            result.html,
-            height=REPORT_IFRAME_HEIGHT,
-        )
+        if variant == "initial":
+            try:
+                initial_html = preview(
+                    inputs,
+                    active_template,
+                )
+            except WorkflowError as error:
+                st.error(str(error))
+            else:
+                st.iframe(
+                    initial_html,
+                    height=REPORT_IFRAME_HEIGHT,
+                )
+        else:
+            st.iframe(
+                result.html,
+                height=REPORT_IFRAME_HEIGHT,
+            )
 elif intermediate_generation is not None:
     with result_tab:
         st.info(
@@ -3504,3 +3381,42 @@ elif intermediate_generation is not None:
             "übernehmen und dann erneut "
             "optimieren."
         )
+else:
+    with result_tab:
+        # Issue #168: without an optimization result only the
+        # initial variant is available; "optimiert" stays
+        # disabled until a run has produced a result.
+        st.segmented_control(
+            "Variante",
+            options=["initial", "optimiert"],
+            default="initial",
+            disabled=True,
+            key="result_variant_no_result",
+            help=(
+                "„optimiert“ ist verfügbar, sobald eine "
+                "Optimierung durchgelaufen ist."
+            ),
+        )
+        try:
+            if mixed_inputs is not None:
+                initial_html = mixed_brake_preview(
+                    mixed_inputs,
+                    active_template,
+                )
+            elif pivot_inputs is not None:
+                initial_html = pivot_shift_preview(
+                    pivot_inputs,
+                    active_template,
+                )
+            else:
+                initial_html = preview(
+                    inputs,
+                    active_template,
+                )
+        except WorkflowError as error:
+            st.error(str(error))
+        else:
+            st.iframe(
+                initial_html,
+                height=REPORT_IFRAME_HEIGHT,
+            )
