@@ -29,15 +29,16 @@ from mechanism_io.csv_reader import CsvReader
 from model.mechanism_definition import (
     MechanismDefinition,
 )
+from tests.pivot_shift_fixture import (
+    PIVOT_SHIFT_MECHANISM_CSV,
+    pivot_shift_mechanism_file,
+)
 
 EXAMPLES_DIR = (
     Path(__file__).parent.parent / "examples"
 )
 
-MECHANISM = (
-    EXAMPLES_DIR
-    / "pivot_shift_mechanism.csv"
-).read_text(encoding="utf-8")
+MECHANISM = PIVOT_SHIFT_MECHANISM_CSV
 UNBRAKED = (
     EXAMPLES_DIR
     / "target_curve_unbraked.csv"
@@ -86,13 +87,12 @@ def test_inputs_from_parts_rejects_pivot_on():
         )
 
 
-def test_inputs_from_parts_rejects_no_pair():
+def test_inputs_from_parts_rejects_no_pair(tmp_path):
     levers = [
         lever
         for lever in CsvReader
         .read_mechanism(
-            EXAMPLES_DIR
-            / "pivot_shift_mechanism.csv",
+            pivot_shift_mechanism_file(tmp_path),
         )
         .levers
         if lever.id != 3

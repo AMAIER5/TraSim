@@ -513,11 +513,11 @@ braked state.  The writer emits the columns only when at least
 one lever carries a shift, so mechanisms without them keep the
 previous CSV layout.
 
-End-to-end example: `examples/optimize_pivot_shift.py`
-with `examples/pivot_shift_mechanism.csv` (lever 1 and its
-torsion-coupled partner lever 3 share the pivot `(-60, 0)`;
-lever 1 drives lever 2; the target curves are the unbraked
-and braked curves of the mixed-brake example).
+(Issue #172: the former end-to-end example
+`examples/optimize_pivot_shift.py` with
+`examples/pivot_shift_mechanism.csv` was removed together
+with the GUI example loader; the tests keep the example
+mechanism as an inline fixture in `tests/pivot_shift_fixture.py`.)
 
 Virtual drive shaft: the target curve's input angle describes
 the rotation of a virtual drive shaft of the first lever.  The

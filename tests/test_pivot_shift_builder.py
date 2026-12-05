@@ -29,18 +29,22 @@ from simulation.mechanism_simulator import (
     MechanismSimulator,
 )
 from simulation.motion_range import MotionRange
+from tests.pivot_shift_fixture import (
+    PIVOT_SHIFT_MECHANISM_CSV,
+    pivot_shift_mechanism_file,
+)
 
 EXAMPLES_DIR = (
     Path(__file__).parent.parent / "examples"
 )
-MECHANISM_FILE = (
-    EXAMPLES_DIR / "pivot_shift_mechanism.csv"
-)
+
 
 
 @pytest.fixture
-def definition():
-    return CsvReader.read_mechanism(MECHANISM_FILE)
+def definition(tmp_path):
+    return CsvReader.read_mechanism(
+        pivot_shift_mechanism_file(tmp_path)
+    )
 
 
 @pytest.fixture
@@ -182,9 +186,9 @@ def test_unreachable_shift_raises_build_error(
         builder.build((5000.0, 5000.0))
 
 
-def test_explicit_rod_length_locked():
+def test_explicit_rod_length_locked(tmp_path):
     definition = CsvReader.read_mechanism(
-        MECHANISM_FILE,
+        pivot_shift_mechanism_file(tmp_path),
     )
     locked = PivotShiftBuilder(
         definition,

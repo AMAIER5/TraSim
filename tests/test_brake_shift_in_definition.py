@@ -27,6 +27,10 @@ from mechanism_io.csv_writer import CsvWriter
 from optimization.csv_parameter_factory import (
     CsvParameterFactory,
 )
+from tests.pivot_shift_fixture import (
+    PIVOT_SHIFT_MECHANISM_CSV,
+    pivot_shift_mechanism_file,
+)
 
 EXAMPLES_DIR = Path(__file__).parent.parent / "examples"
 
@@ -223,9 +227,7 @@ def test_factory_without_stored_shift_starts_at_zero(tmp_path):
 
 
 def _inputs():
-    mechanism = (EXAMPLES_DIR / "pivot_shift_mechanism.csv").read_text(
-        encoding="utf-8",
-    )
+    mechanism = PIVOT_SHIFT_MECHANISM_CSV
     unbraked = (
         EXAMPLES_DIR / "target_curve_unbraked.csv"
     ).read_text(encoding="utf-8")
