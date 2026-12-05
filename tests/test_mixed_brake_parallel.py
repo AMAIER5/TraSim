@@ -72,7 +72,6 @@ def _settings(**overrides) -> MixedBrakeSettings:
         children_count=6,
         selection_count=3,
         max_generations=2,
-        brake_positions=3,
         **overrides,
     )
 
@@ -131,7 +130,6 @@ def test_blended_targets_carry_weights(inputs):
     grid = BrakeGridSettings(
         brake_min_deg=inputs.brake_min_deg,
         brake_max_deg=inputs.brake_max_deg,
-        position_count=3,
     )
     targets = _blended_targets(
         inputs,

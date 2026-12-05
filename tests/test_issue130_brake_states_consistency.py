@@ -66,7 +66,6 @@ def test_reduce_keeps_largest_non_blocking_travel():
     grid = build_mixed_brake_grid(
         inputs,
         inputs.definition,
-        position_count=5,
     )
     assert _braked_blocks_but_unbraked_works(grid)
     reduced = _reduce_brake_travel_to_largest_non_blocking(
@@ -113,7 +112,6 @@ def test_brake_grid_position_matches_grid_pathway():
         grid = BrakeGridSettings(
             brake_min_deg=start_deg,
             brake_max_deg=end_deg,
-            position_count=2,
         )
         assert _brake_grid_position(
             start_deg,
@@ -154,7 +152,6 @@ def test_result_report_matches_definition():
     grid = build_mixed_brake_grid(
         inputs,
         optimized,
-        position_count=5,
     )
     assert not _braked_blocks_but_unbraked_works(
         grid,
@@ -204,7 +201,6 @@ def test_states_differ_between_brake_positions():
     grid = build_mixed_brake_grid(
         inputs,
         optimized,
-        position_count=5,
     )
     first = grid.states[0]
     last = grid.states[-1]

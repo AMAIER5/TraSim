@@ -157,7 +157,6 @@ def test_initial_mechanism_is_non_blocking_at_unbraked():
     grid = build_mixed_brake_grid(
         inputs,
         inputs.definition,
-        position_count=5,
     )
     assert grid.states[0] is not None
 
@@ -175,7 +174,6 @@ def test_mixed_history_starts_finite_for_non_blocking_start():
         children_count=8,
         selection_count=4,
         max_generations=2,
-        brake_positions=5,
         workers=1,
         seed=42,
     )
@@ -210,7 +208,6 @@ def test_mixed_result_not_blocked_at_unbraked():
         children_count=8,
         selection_count=4,
         max_generations=2,
-        brake_positions=5,
         workers=1,
         seed=42,
     )
@@ -223,7 +220,6 @@ def test_mixed_result_not_blocked_at_unbraked():
     result_grid = build_mixed_brake_grid(
         inputs,
         result.optimized_definition,
-        position_count=5,
     )
     assert result_grid.states[0] is not None
 

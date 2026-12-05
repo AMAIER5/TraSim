@@ -18,59 +18,24 @@ from analysis.brake_grid import (
 from analysis.target_curve import TargetCurve
 
 
-def test_five_positions_are_even():
+def test_grid_has_only_the_two_limit_positions():
+    """Issue #171: interpolated intermediate positions are
+    removed; the grid is exactly unbraked + fully braked."""
     grid = BrakeGridSettings(
         brake_min_deg=180.0,
         brake_max_deg=190.0,
-        position_count=5,
-    )
-    assert grid.fractions == (
-        0.0,
-        0.25,
-        0.5,
-        0.75,
-        1.0,
-    )
-    assert grid.brake_positions_deg == (
-        180.0,
-        182.5,
-        185.0,
-        187.5,
-        190.0,
-    )
-
-
-def test_three_positions():
-    grid = BrakeGridSettings(
-        brake_min_deg=0.0,
-        brake_max_deg=30.0,
-        position_count=3,
-    )
-    assert grid.brake_positions_deg == (
-        0.0,
-        15.0,
-        30.0,
-    )
-
-
-def test_two_positions_are_endpoints():
-    grid = BrakeGridSettings(
-        brake_min_deg=5.0,
-        brake_max_deg=6.0,
-        position_count=2,
     )
     assert grid.fractions == (0.0, 1.0)
-    assert grid.brake_positions_deg == (5.0, 6.0)
+    assert grid.brake_positions_deg == (180.0, 190.0)
 
 
 def test_make_brake_grid_radians():
     grid = BrakeGridSettings(
         brake_min_deg=180.0,
         brake_max_deg=190.0,
-        position_count=5,
     )
     radians = make_brake_grid(grid)
-    assert len(radians) == 5
+    assert len(radians) == 2
     for deg, rad in zip(
         grid.brake_positions_deg,
         radians,
@@ -83,15 +48,8 @@ def test_make_brake_grid_radians():
 def test_invalid_settings_raise():
     with pytest.raises(ValueError):
         BrakeGridSettings(
-            brake_min_deg=180.0,
-            brake_max_deg=190.0,
-            position_count=1,
-        )
-    with pytest.raises(ValueError):
-        BrakeGridSettings(
             brake_min_deg=190.0,
             brake_max_deg=180.0,
-            position_count=5,
         )
 
 

@@ -339,24 +339,6 @@ with st.sidebar:
             "reproduzierbare Optimierungsläufe."
         ),
     )
-    interpolated_steps = st.number_input(
-        "Interpolierte Bremsstellungen",
-        min_value=0,
-        max_value=20,
-        value=0,
-        step=1,
-        help=(
-            "Anzahl der interpolierten Zwischen-"
-            "stellungen zwischen Zielkurve 1 "
-            "und Zielkurve 2, "
-            "auf die im Mischer-Modus optimiert "
-            "wird. Standard 0 = nur die beiden "
-            "Grenzkurven (schnellste Berechnung); "
-            "größere Werte optimieren zusätzliche "
-            "Zwischenstellungen."
-        ),
-    )
-
 def _mixed_brake_example_dir():
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass is not None:
@@ -2166,35 +2148,10 @@ PREVIEW_BRAKE_KEY = (
 )
 
 
-def _brake_positions(
-    interpolated_steps: int,
-) -> tuple[int, ...]:
-    """Brake positions (%) of the mixed brake grid.
-
-    ``interpolated_steps`` is the number of
-    intermediate positions between the unbraked
-    (0 %) and fully braked (100 %) curve; 0
-    optimizes only the two limit curves
-    (issue #90).
-    """
-    steps = max(0, int(interpolated_steps))
-    if steps == 0:
-        return (0, 100)
-    return tuple(
-        round(100 * index / (steps + 1))
-        for index in range(steps + 2)
-    )
-
-
-def _position_count(
-    interpolated_steps: int,
-) -> int:
-    return max(2, int(interpolated_steps) + 2)
-
-
-BRAKE_POSITIONS = _brake_positions(
-    interpolated_steps
-)
+# Issue #171: only the two limit brake positions (unbraked
+# 0 % and fully braked 100 %) are optimized; interpolated
+# intermediate positions are removed.
+BRAKE_POSITIONS = (0, 100)
 
 with preview_tab:
     st.subheader("Vorschau")
@@ -2277,11 +2234,6 @@ with preview_tab:
                         brake_fraction=(
                             preview_brake
                             / 100.0
-                        ),
-                        position_count=(
-                            _position_count(
-                                interpolated_steps
-                            )
                         ),
                     )
                 )
@@ -3161,12 +3113,6 @@ def _debug_download_data() -> str:
     if mixed_inputs is not None:
         mode = "mixed_brake"
         result_obj = mixed_result
-        settings["interpolated_steps"] = int(
-            interpolated_steps
-        )
-        settings["brake_positions"] = _position_count(
-            interpolated_steps
-        )
         target_curves = [
             target_curve_dict(
                 "unbraked",
@@ -3343,11 +3289,6 @@ if mixed_result is not None:
                         brake_fraction=(
                             result_brake
                             / 100.0
-                        ),
-                        position_count=(
-                            _position_count(
-                                interpolated_steps
-                            )
                         ),
                     )
                 )

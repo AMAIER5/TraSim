@@ -242,7 +242,6 @@ EXPECTED_DEFAULTS = {
     "Stagnationslimit (Generationen)": 100,
     "Worker-Prozesse": 0,
     "Zufallsseed": 42,
-    "Interpolierte Bremsstellungen": 0,
 }
 EXPECTED_SLIDERS = {
     "Mutationsst\u00e4rke": 0.035,
@@ -306,9 +305,6 @@ def test_issue150_default_settings_in_source():
     source = APP_FILE.read_text(encoding="utf-8")
     assert 'value=110,\n        step=10,' in source
     assert 'value=0.035,\n        step=0.001,' in source
-    assert (
-        '"Interpolierte Bremsstellungen",\n'
-        "        min_value=0,\n"
-        "        max_value=20,\n"
-        "        value=0,"
-    ) in source
+    # Issue #171: the "Interpolierte Bremsstellungen"
+    # input no longer exists.
+    assert "Interpolierte Bremsstellungen" not in source

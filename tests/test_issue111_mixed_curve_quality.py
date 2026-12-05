@@ -132,7 +132,6 @@ def _mixed_optimizer(inputs):
     grid = BrakeGridSettings(
         brake_min_deg=inputs.brake_min_deg,
         brake_max_deg=inputs.brake_max_deg,
-        position_count=5,
     )
     brake_positions = make_brake_grid(grid)
     motion = _motion(inputs)
@@ -198,7 +197,6 @@ def test_short_mixed_optimization_not_blocking_only():
     inputs = _mixed_inputs()
     template = mixed_brake_parameter_template(inputs)
     settings = MixedBrakeSettings(
-        brake_positions=5,
         population_size=20,
         children_count=20,
         selection_count=6,

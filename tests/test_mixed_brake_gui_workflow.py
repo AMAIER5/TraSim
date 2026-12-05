@@ -75,20 +75,15 @@ def test_grid_builds_all_brake_positions(inputs):
         inputs,
         inputs.definition,
     )
-    assert grid.fractions == (
-        0.0,
-        0.25,
-        0.5,
-        0.75,
-        1.0,
-    )
+    # Issue #171: only the two limit positions.
+    assert grid.fractions == (0.0, 1.0)
     assert grid.brake_positions_deg[0] == (
         pytest.approx(180.0)
     )
     assert grid.brake_positions_deg[-1] == (
         pytest.approx(190.0)
     )
-    assert len(grid.states) == 5
+    assert len(grid.states) == 2
     assert all(
         state is not None
         for state in grid.states
@@ -118,7 +113,7 @@ def test_build_state_per_brake_position(inputs):
     template = mixed_brake_parameter_template(
         inputs
     )
-    fractions = (0.0, 0.25, 0.5, 0.75, 1.0)
+    fractions = (0.0, 1.0)
     angles = []
     for fraction in fractions:
         state = build_mixed_brake_state(
@@ -174,7 +169,6 @@ def test_optimization_result_carries_definition_and_csv(
         children_count=6,
         selection_count=3,
         max_generations=2,
-        brake_positions=5,
     )
     template = mixed_brake_parameter_template(
         inputs
