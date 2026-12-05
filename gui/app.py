@@ -1357,6 +1357,24 @@ def _lever_rows(definition) -> list[dict]:
             "driver": lever.driver,
             "coupled": lever.coupled,
             "pivot_on": lever.pivot_on,
+            # Issue #180: the braked displacement of a shifted
+            # pair pivot is loaded from mechanism.csv and kept
+            # editable in the pivot shift table below.
+            "brake_shift_x": (
+                lever.brake_shift[0]
+                if lever.brake_shift is not None
+                else None
+            ),
+            "brake_shift_y": (
+                lever.brake_shift[1]
+                if lever.brake_shift is not None
+                else None
+            ),
+            "brake_shift_z": (
+                lever.brake_shift[2]
+                if lever.brake_shift is not None
+                else None
+            ),
         }
         for lever in definition.levers
     ]
@@ -1779,73 +1797,131 @@ else:
     template = parameter_template(inputs)
 
 if pivot_inputs is not None:
-    # Issue #170: the pivot shifting parameters get their own
-    # table between the start mechanism parameters and the
-    # "adopt all" button, so the shift room and the brake
-    # shift are visible at a glance (initial and optimized).
-    shift_lever = inputs.definition.get_lever(
-        pivot_inputs.shift_lever_id
+    # Issue #170/#180: the pivot shifting parameters get their
+    # own editable table between the start mechanism parameters
+    # and the "adopt all" button.  The values are imported from
+    # mechanism.csv (pivot limit and brake_shift columns) and
+    # manual edits are written back into the mechanism rows, so
+    # the mechanism display (braked position) follows at once.
+    shift_lever_id = pivot_inputs.shift_lever_id
+    shift_row = next(
+        (
+            row
+            for row in edited_mechanism
+            if row.get("id") is not None
+            and int(row["id"]) == shift_lever_id
+        ),
+        None,
     )
-    (
-        (pivot_x_min, pivot_x_max),
-        (pivot_y_min, pivot_y_max),
-        (pivot_z_min, pivot_z_max),
-    ) = shift_lever.pivot_limits
-    initial_shift = shift_lever.brake_shift
-    if initial_shift is None:
-        initial_shift = (0.0, 0.0, 0.0)
 
-    def _pivot_shift_cell(value) -> str:
-        if value is None:
-            return "—"
-        return f"{value:.6g}"
+    def _pivot_shift_initial(name: str):
+        if (
+            shift_row is not None
+            and shift_row.get(name) is not None
+        ):
+            return float(shift_row[name])
+        return None
 
-    def _optimized_shift_cell(axis: str) -> str:
-        value = optimized_map.get(
-            f"lever.{shift_lever.id}.shift.{axis}"
+    def _pivot_shift_optimized(name: str):
+        if name.startswith("brake_shift_"):
+            return optimized_map.get(
+                f"lever.{shift_lever_id}.shift.{name[-1]}"
+            )
+        return None
+
+    pivot_shift_parameters = [
+        "pivot_x_min",
+        "pivot_x_max",
+        "pivot_y_min",
+        "pivot_y_max",
+        "pivot_z_min",
+        "pivot_z_max",
+        "brake_shift_x",
+        "brake_shift_y",
+        "brake_shift_z",
+    ]
+    pivot_shift_editor_key = "pivot_shift_editor"
+    pivot_shift_rows = [
+        {
+            "Parameter": name,
+            "Initial": _pivot_shift_initial(name),
+            "Optimiert": _pivot_shift_optimized(name),
+        }
+        for name in pivot_shift_parameters
+    ]
+
+    def _persist_pivot_shift_edits():
+        # Write manual edits of the "Initial" column back into
+        # the shift lever's mechanism row (issue #180).
+        edits = st.session_state.get(
+            pivot_shift_editor_key,
         )
-        return _pivot_shift_cell(value)
+        if not edits or not edits.get("edited_rows"):
+            return
+        rows = st.session_state.get("mechanism_rows")
+        if rows is None:
+            return
+        target = next(
+            (
+                row
+                for row in rows
+                if row.get("id") is not None
+                and int(row["id"]) == shift_lever_id
+            ),
+            None,
+        )
+        if target is None:
+            return
+        changed = False
+        for index, columns in edits[
+            "edited_rows"
+        ].items():
+            name = pivot_shift_parameters[int(index)]
+            if "Initial" in columns:
+                target[name] = columns["Initial"]
+                changed = True
+        if changed:
+            st.session_state["mechanism_rows"] = rows
+            st.session_state[
+                "mechanism_rows_version"
+            ] = (
+                st.session_state.get(
+                    "mechanism_rows_version",
+                    0,
+                )
+                + 1
+            )
 
     st.subheader(
         "Drehpunktverschiebung "
-        f"(Shift-Hebel {shift_lever.id})"
+        f"(Shift-Hebel {shift_lever_id})"
     )
-    st.table(
-        {
-            "Parameter": [
-                "pivot_x_min",
-                "pivot_x_max",
-                "pivot_y_min",
-                "pivot_y_max",
-                "pivot_z_min",
-                "pivot_z_max",
-                "brake_shift_x",
-                "brake_shift_y",
-                "brake_shift_z",
-            ],
-            "Initial": [
-                _pivot_shift_cell(pivot_x_min),
-                _pivot_shift_cell(pivot_x_max),
-                _pivot_shift_cell(pivot_y_min),
-                _pivot_shift_cell(pivot_y_max),
-                _pivot_shift_cell(pivot_z_min),
-                _pivot_shift_cell(pivot_z_max),
-                _pivot_shift_cell(initial_shift[0]),
-                _pivot_shift_cell(initial_shift[1]),
-                _pivot_shift_cell(initial_shift[2]),
-            ],
-            "Optimiert": [
-                "—",
-                "—",
-                "—",
-                "—",
-                "—",
-                "—",
-                _optimized_shift_cell("x"),
-                _optimized_shift_cell("y"),
-                _optimized_shift_cell("z"),
-            ],
-        }
+    st.caption(
+        "Die Initial-Werte werden aus mechanism.csv "
+        "\u00fcbernommen (falls vorhanden) und k\u00f6nnen "
+        "manuell angepasst werden; die Darstellung der "
+        "Mechanik (gebremste Stellung) folgt sofort."
+    )
+    st.data_editor(
+        pivot_shift_rows,
+        num_rows="fixed",
+        width="stretch",
+        key=pivot_shift_editor_key,
+        on_change=_persist_pivot_shift_edits,
+        disabled=["Parameter", "Optimiert"],
+        column_config={
+            "Parameter": st.column_config.TextColumn(
+                "Parameter",
+            ),
+            "Initial": st.column_config.NumberColumn(
+                "Initial",
+                format="%.6g",
+            ),
+            "Optimiert": st.column_config.NumberColumn(
+                "Optimiert",
+                format="%.6g",
+            ),
+        },
     )
 
 if optimized_map and st.button(

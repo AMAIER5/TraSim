@@ -289,12 +289,12 @@ def test_issue136_optimization_starts(tmp_path):
 
 
 def test_issue170_pivot_shift_table_only_in_pivot_mode():
-    """Issue #170: gui/app.py must render the
+    """Issues #170/#180: gui/app.py must render the
     "Drehpunktverschiebung" table (pivot room limits plus
-    brake_shift, initial and optimized) guarded by
-    ``pivot_inputs is not None``, i.e. only in pivot shift
-    mode, between the mechanism table and the adopt-all
-    button."""
+    brake_shift, initial and optimized) as an EDITABLE
+    st.data_editor guarded by ``pivot_inputs is not None``,
+    i.e. only in pivot shift mode, between the mechanism
+    table and the adopt-all button."""
     import ast
 
     app_file = REPO_ROOT / "gui" / "app.py"
@@ -324,13 +324,13 @@ def test_issue170_pivot_shift_table_only_in_pivot_mode():
             if (
                 isinstance(stmt, ast.Call)
                 and isinstance(stmt.func, ast.Attribute)
-                and stmt.func.attr == "table"
+                and stmt.func.attr == "data_editor"
             ):
                 table_call = stmt
     assert table_call is not None, (
-        "a st.table call guarded by 'if pivot_inputs is not "
-        "None' must render the pivot shifting parameters "
-        "(issue #170)"
+        "an editable st.data_editor guarded by 'if "
+        "pivot_inputs is not None' must render the pivot "
+        "shifting parameters (issues #170/#180)"
     )
     source = app_file.read_text(encoding="utf-8")
     for column in (
