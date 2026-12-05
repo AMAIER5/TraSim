@@ -1778,6 +1778,76 @@ elif pivot_inputs is not None:
 else:
     template = parameter_template(inputs)
 
+if pivot_inputs is not None:
+    # Issue #170: the pivot shifting parameters get their own
+    # table between the start mechanism parameters and the
+    # "adopt all" button, so the shift room and the brake
+    # shift are visible at a glance (initial and optimized).
+    shift_lever = inputs.definition.get_lever(
+        pivot_inputs.shift_lever_id
+    )
+    (
+        (pivot_x_min, pivot_x_max),
+        (pivot_y_min, pivot_y_max),
+        (pivot_z_min, pivot_z_max),
+    ) = shift_lever.pivot_limits
+    initial_shift = shift_lever.brake_shift
+    if initial_shift is None:
+        initial_shift = (0.0, 0.0, 0.0)
+
+    def _pivot_shift_cell(value) -> str:
+        if value is None:
+            return "—"
+        return f"{value:.6g}"
+
+    def _optimized_shift_cell(axis: str) -> str:
+        value = optimized_map.get(
+            f"lever.{shift_lever.id}.shift.{axis}"
+        )
+        return _pivot_shift_cell(value)
+
+    st.subheader(
+        "Drehpunktverschiebung "
+        f"(Shift-Hebel {shift_lever.id})"
+    )
+    st.table(
+        {
+            "Parameter": [
+                "pivot_x_min",
+                "pivot_x_max",
+                "pivot_y_min",
+                "pivot_y_max",
+                "pivot_z_min",
+                "pivot_z_max",
+                "brake_shift_x",
+                "brake_shift_y",
+                "brake_shift_z",
+            ],
+            "Initial": [
+                _pivot_shift_cell(pivot_x_min),
+                _pivot_shift_cell(pivot_x_max),
+                _pivot_shift_cell(pivot_y_min),
+                _pivot_shift_cell(pivot_y_max),
+                _pivot_shift_cell(pivot_z_min),
+                _pivot_shift_cell(pivot_z_max),
+                _pivot_shift_cell(initial_shift[0]),
+                _pivot_shift_cell(initial_shift[1]),
+                _pivot_shift_cell(initial_shift[2]),
+            ],
+            "Optimiert": [
+                "—",
+                "—",
+                "—",
+                "—",
+                "—",
+                "—",
+                _optimized_shift_cell("x"),
+                _optimized_shift_cell("y"),
+                _optimized_shift_cell("z"),
+            ],
+        }
+    )
+
 if optimized_map and st.button(
     "Alle optimierten Werte als "
     "Startwerte übernehmen",
