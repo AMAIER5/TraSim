@@ -715,9 +715,13 @@ def with_mechanism_levers(
     ``pivot_x_min``/``pivot_x_max``/``pivot_y_min``/
     ``pivot_y_max``/``pivot_z_min``/``pivot_z_max``
     accept floats or ``None`` and are carried over so
-    the pivot-shift room survives a table edit.  Empty
-    cells from an editable UI table arrive as ``None``
-    and are treated as absent.
+    the pivot-shift room survives a table edit.
+    ``brake_shift_x``/``brake_shift_y``/``brake_shift_z``
+    (millimetres, optional) carry the braked displacement
+    of a shifted pair pivot so a ``brake_shift`` loaded
+    from mechanism.csv survives a table edit (issue
+    #180).  Empty cells from an editable UI table arrive
+    as ``None`` and are treated as absent.
 
     Raises :class:`WorkflowError` with a user-facing
     message when a row is invalid (missing values,
@@ -937,6 +941,18 @@ def with_mechanism_levers(
                     pivot_z_max=_optional_float(
                         row,
                         "pivot_z_max",
+                    ),
+                    brake_shift_x=_optional_float(
+                        row,
+                        "brake_shift_x",
+                    ),
+                    brake_shift_y=_optional_float(
+                        row,
+                        "brake_shift_y",
+                    ),
+                    brake_shift_z=_optional_float(
+                        row,
+                        "brake_shift_z",
                     ),
                 )
             )

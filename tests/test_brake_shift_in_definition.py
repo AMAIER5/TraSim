@@ -301,3 +301,129 @@ def test_optimization_result_csv_carries_brake_shift(tmp_path):
     assert values["lever.1.shift.x"] == pytest.approx(
         result.shift_mm[0]
     )
+
+
+def test_issue180_brake_shift_survives_gui_table_roundtrip():
+    """Issue #180: a ``brake_shift`` loaded from mechanism.csv
+    must survive the GUI table round-trip
+    (``with_mechanism_levers``) and a manual edit of the
+    brake_shift cells must flow into the rebuilt definition."""
+    import math
+
+    from gui.workflow import load_inputs, with_mechanism_levers
+
+    mechanism_with_shift = (
+        MECHANISM.replace(
+            "pivot_x_min,pivot_x_max,pivot_y_min,pivot_y_max\n",
+            "pivot_x_min,pivot_x_max,pivot_y_min,pivot_y_max,"
+            "brake_shift_x,brake_shift_y,brake_shift_z\n",
+        ).replace(
+            "1,40,100,60,-12,12,0,-60,0,0,0,0,1,,3,,-75,-45,-15,10\n",
+            "1,40,100,60,-12,12,0,-60,0,0,0,0,1,,3,,"
+            "-75,-45,-15,10,0.5,-5.0,17.0\n",
+        )
+    )
+    inputs = load_inputs(mechanism_with_shift, TARGET_CURVE)
+    assert inputs.definition.get_lever(1).brake_shift == (
+        0.5,
+        -5.0,
+        17.0,
+    )
+
+    def to_rows(definition):
+        return [
+            {
+                "id": lever.id,
+                "length_min": lever.length_min,
+                "length_max": lever.length_max,
+                "length": lever.length_start,
+                "angle_min": math.degrees(lever.angle_min),
+                "angle_max": math.degrees(lever.angle_max),
+                "angle": math.degrees(lever.angle_start),
+                "pivot_x": lever.pivot.x,
+                "pivot_y": lever.pivot.y,
+                "pivot_z": lever.pivot.z,
+                "axis_x": lever.axis.x,
+                "axis_y": lever.axis.y,
+                "axis_z": lever.axis.z,
+                "driver": lever.driver,
+                "coupled": lever.coupled,
+                "pivot_on": lever.pivot_on,
+                "pivot_x_min": lever.pivot_x_min,
+                "pivot_x_max": lever.pivot_x_max,
+                "pivot_y_min": lever.pivot_y_min,
+                "pivot_y_max": lever.pivot_y_max,
+                "brake_shift_x": (
+                    lever.brake_shift[0]
+                    if lever.brake_shift is not None
+                    else None
+                ),
+                "brake_shift_y": (
+                    lever.brake_shift[1]
+                    if lever.brake_shift is not None
+                    else None
+                ),
+                "brake_shift_z": (
+                    lever.brake_shift[2]
+                    if lever.brake_shift is not None
+                    else None
+                ),
+            }
+            for lever in definition.levers
+        ]
+
+    rows = to_rows(inputs.definition)
+    rebuilt = with_mechanism_levers(inputs, rows)
+    assert rebuilt.definition.get_lever(1).brake_shift == (
+        0.5,
+        -5.0,
+        17.0,
+    )
+
+    # manual edit of the brake_shift cell (as the pivot shift
+    # table in the GUI does) must reach the rebuilt definition
+    rows[0]["brake_shift_x"] = 0.9
+    edited = with_mechanism_levers(inputs, rows)
+    assert edited.definition.get_lever(1).brake_shift == (
+        0.9,
+        -5.0,
+        17.0,
+    )
+
+
+def test_issue180_preview_shows_braked_state_from_csv_shift():
+    """Issue #180: the start-mechanism preview must rebuild the
+    braked position from a brake_shift imported from
+    mechanism.csv, so initial and optimized can be compared."""
+    from gui.pivot_shift_workflow import (
+        pivot_shift_preview,
+    )
+
+    mechanism_with_shift = (
+        MECHANISM.replace(
+            "pivot_x_min,pivot_x_max,pivot_y_min,pivot_y_max\n",
+            "pivot_x_min,pivot_x_max,pivot_y_min,pivot_y_max,"
+            "brake_shift_x,brake_shift_y,brake_shift_z\n",
+        ).replace(
+            "1,40,100,60,-12,12,0,-60,0,0,0,0,1,,3,,-75,-45,-15,10\n",
+            "1,40,100,60,-12,12,0,-60,0,0,0,0,1,,3,,"
+            "-75,-45,-15,10,0.5,-5.0,17.0\n",
+        )
+    )
+    unbraked = (EXAMPLES_DIR / "target_curve_unbraked.csv").read_text(
+        encoding="utf-8"
+    )
+    braked = (EXAMPLES_DIR / "target_curve_braked.csv").read_text(
+        encoding="utf-8"
+    )
+    inputs = load_pivot_shift_inputs(
+        mechanism_with_shift,
+        unbraked,
+        braked,
+        shift_lever_id=1,
+    )
+    html = pivot_shift_preview(
+        inputs,
+        pivot_shift_parameter_template(inputs),
+    )
+    assert "gebremst" in html
