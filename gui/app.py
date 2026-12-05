@@ -2335,6 +2335,143 @@ if manual_tab is not None:
                 "Übertragungskurve darzustellen."
             )
 
+def _debug_download_data() -> str:
+    """JSON debug export of the current run: initial
+    mechanism definition, optimized mechanism, target
+    curve(s), all optimization settings, the manual settings
+    (per-point weights, optimizable parameters with bounds)
+    and the run outcome."""
+    settings: dict = {
+        "population_size": int(population_size),
+        "children_count": int(children_count),
+        "mutation_strength": float(mutation_strength),
+        "max_generations": int(max_generations),
+        "stagnation_limit": int(stagnation_limit),
+        "gradient_weight": float(gradient_weight_input),
+        "workers": int(workers_input),
+        "seed": int(seed),
+    }
+    extra: dict = {
+        "run_snapshot": (
+            st.session_state.get(
+                "optimized_snapshot"
+            )
+        ),
+    }
+    if mixed_inputs is not None:
+        mode = "mixed_brake"
+        result_obj = mixed_result_state
+        target_curves = [
+            target_curve_dict(
+                "unbraked",
+                mixed_inputs.unbraked,
+                inputs.input_angles,
+            ),
+            target_curve_dict(
+                "braked",
+                mixed_inputs.braked,
+                inputs.input_angles,
+            ),
+        ]
+        extra["brake_min_deg"] = (
+            mixed_inputs.brake_min_deg
+        )
+        extra["brake_max_deg"] = (
+            mixed_inputs.brake_max_deg
+        )
+        extra["motion_start_deg"] = (
+            mixed_inputs.motion_start_deg
+        )
+        extra["motion_travel_deg"] = (
+            mixed_inputs.motion_travel_deg
+        )
+        extra["motion_step_deg"] = (
+            mixed_inputs.motion_step_deg
+        )
+        optimized_definition = (
+            mixed_result_state.optimized_definition
+            if mixed_result_state is not None
+            else None
+        )
+        optimized_csv = (
+            mixed_result_state.mechanism_csv
+            if mixed_result_state is not None
+            else ""
+        )
+    elif pivot_inputs is not None:
+        mode = "pivot_shift"
+        result_obj = pivot_result_state
+        target_curves = [
+            target_curve_dict(
+                "unbraked",
+                pivot_inputs.unbraked,
+                inputs.input_angles,
+            ),
+            target_curve_dict(
+                "braked",
+                pivot_inputs.braked,
+                inputs.input_angles,
+            ),
+        ]
+        extra["shift_lever_id"] = (
+            pivot_inputs.shift_lever_id
+        )
+        extra["shift_mm"] = (
+            pivot_result_state.shift_mm
+            if pivot_result_state is not None
+            else None
+        )
+        optimized_definition = (
+            pivot_result_state.optimized_definition
+            if pivot_result_state is not None
+            else None
+        )
+        optimized_csv = (
+            pivot_result_state.mechanism_csv
+            if pivot_result_state is not None
+            else ""
+        )
+    else:
+        mode = "single"
+        result_obj = result
+        target_curves = [
+            target_curve_dict(
+                "target_curve",
+                inputs.target_curve,
+                inputs.input_angles,
+            ),
+        ]
+        optimized_definition = (
+            result.optimized_definition
+            if result is not None
+            else None
+        )
+        optimized_csv = (
+            result.mechanism_csv
+            if result is not None
+            else ""
+        )
+    return debug_export_json(
+        mode=mode,
+        initial_definition=inputs.definition,
+        target_curves=target_curves,
+        optimization_settings=settings,
+        parameters=parameters_dict(active_template),
+        result=(
+            debug_result_info(result_obj)
+            if result_obj is not None
+            else {}
+        ),
+        optimized_definition=optimized_definition,
+        initial_mechanism_csv=mechanism_csv_text(
+            inputs.definition,
+            inputs.mechanism_convention,
+        ),
+        optimized_mechanism_csv=optimized_csv,
+        extra=extra,
+    )
+
+
 with result_tab:
     st.subheader("Ergebnis")
     start_pressed = st.button(
@@ -2342,6 +2479,64 @@ with result_tab:
         type="primary",
         key="start_optimization_button",
     )
+    # Issue #169: all download buttons in one central place
+    # next to the start button; disabled until an optimization
+    # result exists.
+    has_result = (
+        result is not None
+        or mixed_result_state is not None
+        or pivot_result_state is not None
+    )
+    result_obj = (
+        mixed_result_state
+        if mixed_result_state is not None
+        else (
+            pivot_result_state
+            if pivot_result_state is not None
+            else result
+        )
+    )
+    download_columns = st.columns(3)
+    with download_columns[0]:
+        st.download_button(
+            "Ergebnis-HTML herunterladen",
+            data=(
+                result_obj.html
+                if has_result
+                else ""
+            ),
+            file_name=(
+                "mixed_brake_result.html"
+                if mixed_result_state is not None
+                else (
+                    "pivot_shift_result.html"
+                    if pivot_result_state is not None
+                    else "simulation_result.html"
+                )
+            ),
+            mime="text/html",
+            disabled=not has_result,
+        )
+    with download_columns[1]:
+        st.download_button(
+            "Debug-Datei herunterladen (JSON)",
+            data=_debug_download_data(),
+            file_name="debug_export.json",
+            mime="application/json",
+            disabled=not has_result,
+        )
+    with download_columns[2]:
+        st.download_button(
+            "Optimierte Mechanik herunterladen (CSV)",
+            data=(
+                result_obj.mechanism_csv
+                if has_result
+                else ""
+            ),
+            file_name="mechanism_optimized.csv",
+            mime="text/csv",
+            disabled=not has_result,
+        )
     if start_pressed:
         if mixed_inputs is not None:
             mixed_settings = MixedBrakeSettings(
@@ -2917,141 +3112,6 @@ pivot_result = st.session_state.get(
 )
 
 
-def _debug_download_data() -> str:
-    """JSON debug export of the current run: initial
-    mechanism definition, optimized mechanism, target
-    curve(s), all optimization settings, the manual settings
-    (per-point weights, optimizable parameters with bounds)
-    and the run outcome."""
-    settings: dict = {
-        "population_size": int(population_size),
-        "children_count": int(children_count),
-        "mutation_strength": float(mutation_strength),
-        "max_generations": int(max_generations),
-        "stagnation_limit": int(stagnation_limit),
-        "gradient_weight": float(gradient_weight_input),
-        "workers": int(workers_input),
-        "seed": int(seed),
-    }
-    extra: dict = {
-        "run_snapshot": (
-            st.session_state.get(
-                "optimized_snapshot"
-            )
-        ),
-    }
-    if mixed_inputs is not None:
-        mode = "mixed_brake"
-        result_obj = mixed_result
-        target_curves = [
-            target_curve_dict(
-                "unbraked",
-                mixed_inputs.unbraked,
-                inputs.input_angles,
-            ),
-            target_curve_dict(
-                "braked",
-                mixed_inputs.braked,
-                inputs.input_angles,
-            ),
-        ]
-        extra["brake_min_deg"] = (
-            mixed_inputs.brake_min_deg
-        )
-        extra["brake_max_deg"] = (
-            mixed_inputs.brake_max_deg
-        )
-        extra["motion_start_deg"] = (
-            mixed_inputs.motion_start_deg
-        )
-        extra["motion_travel_deg"] = (
-            mixed_inputs.motion_travel_deg
-        )
-        extra["motion_step_deg"] = (
-            mixed_inputs.motion_step_deg
-        )
-        optimized_definition = (
-            mixed_result.optimized_definition
-            if mixed_result is not None
-            else None
-        )
-        optimized_csv = (
-            mixed_result.mechanism_csv
-            if mixed_result is not None
-            else ""
-        )
-    elif pivot_inputs is not None:
-        mode = "pivot_shift"
-        result_obj = pivot_result
-        target_curves = [
-            target_curve_dict(
-                "unbraked",
-                pivot_inputs.unbraked,
-                inputs.input_angles,
-            ),
-            target_curve_dict(
-                "braked",
-                pivot_inputs.braked,
-                inputs.input_angles,
-            ),
-        ]
-        extra["shift_lever_id"] = (
-            pivot_inputs.shift_lever_id
-        )
-        extra["shift_mm"] = (
-            pivot_result.shift_mm
-            if pivot_result is not None
-            else None
-        )
-        optimized_definition = (
-            pivot_result.optimized_definition
-            if pivot_result is not None
-            else None
-        )
-        optimized_csv = (
-            pivot_result.mechanism_csv
-            if pivot_result is not None
-            else ""
-        )
-    else:
-        mode = "single"
-        result_obj = result
-        target_curves = [
-            target_curve_dict(
-                "target_curve",
-                inputs.target_curve,
-                inputs.input_angles,
-            ),
-        ]
-        optimized_definition = (
-            result.optimized_definition
-            if result is not None
-            else None
-        )
-        optimized_csv = (
-            result.mechanism_csv
-            if result is not None
-            else ""
-        )
-    return debug_export_json(
-        mode=mode,
-        initial_definition=inputs.definition,
-        target_curves=target_curves,
-        optimization_settings=settings,
-        parameters=parameters_dict(active_template),
-        result=(
-            debug_result_info(result_obj)
-            if result_obj is not None
-            else {}
-        ),
-        optimized_definition=optimized_definition,
-        initial_mechanism_csv=mechanism_csv_text(
-            inputs.definition,
-            inputs.mechanism_convention,
-        ),
-        optimized_mechanism_csv=optimized_csv,
-        extra=extra,
-    )
 
 
 if mixed_result is not None:
@@ -3091,30 +3151,6 @@ if mixed_result is not None:
                 "(optimiert)."
             ),
         )
-        st.download_button(
-            "Ergebnis-HTML herunterladen",
-            data=mixed_result.html,
-            file_name=(
-                "mixed_brake_result.html"
-            ),
-            mime="text/html",
-        )
-        st.download_button(
-            "Debug-Datei herunterladen (JSON)",
-            data=_debug_download_data(),
-            file_name="debug_export.json",
-            mime="application/json",
-        )
-        if mixed_result.mechanism_csv:
-            st.download_button(
-                "Optimierte Mechanik "
-                "herunterladen (CSV)",
-                data=mixed_result.mechanism_csv,
-                file_name=(
-                    "mechanism_optimized.csv"
-                ),
-                mime="text/csv",
-            )
         if variant == "initial":
             try:
                 initial_html = mixed_brake_preview(
@@ -3256,14 +3292,6 @@ elif pivot_result is not None:
             # position, together with the shift room of the
             # pair pivot drawn as a box.
             if pivot_result.html:
-                st.download_button(
-                    "Ergebnis-HTML herunterladen",
-                    data=pivot_result.html,
-                    file_name=(
-                        "pivot_shift_result.html"
-                    ),
-                    mime="text/html",
-                )
                 st.iframe(
                     pivot_result.html,
                     height=REPORT_IFRAME_HEIGHT,
@@ -3276,22 +3304,6 @@ elif pivot_result is not None:
                     "reduziert und es gilt der "
                     "reduzierte Zustand."
                 )
-        st.download_button(
-            "Debug-Datei herunterladen (JSON)",
-            data=_debug_download_data(),
-            file_name="debug_export.json",
-            mime="application/json",
-        )
-        if pivot_result.mechanism_csv:
-            st.download_button(
-                "Optimierte Mechanik "
-                "herunterladen (CSV)",
-                data=(pivot_result.mechanism_csv),
-                file_name=(
-                    "mechanism_optimized.csv"
-                ),
-                mime="text/csv",
-            )
 elif result is not None:
     with result_tab:
         st.write(
@@ -3326,29 +3338,6 @@ elif result is not None:
                 "(initial) und optimierter Geometrie "
                 "(optimiert)."
             ),
-        )
-        st.download_button(
-            "Ergebnis-HTML herunterladen",
-            data=result.html,
-            file_name=(
-                "simulation_result.html"
-            ),
-            mime="text/html",
-        )
-        st.download_button(
-            "Debug-Datei herunterladen (JSON)",
-            data=_debug_download_data(),
-            file_name="debug_export.json",
-            mime="application/json",
-        )
-        st.download_button(
-            "Optimierte Mechanik "
-            "herunterladen (CSV)",
-            data=result.mechanism_csv,
-            file_name=(
-                "mechanism_optimized.csv"
-            ),
-            mime="text/csv",
         )
         if variant == "initial":
             try:
