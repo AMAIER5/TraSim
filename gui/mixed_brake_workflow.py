@@ -127,7 +127,6 @@ class MixedBrakeSettings:
     stagnation_limit: int = 20
     stagnation_tolerance: float = 1e-8
     target_fitness: float = 0.005
-    brake_positions: int = 5
     transmission_angle_deg: float = 20.0
     transmission_weight: float = 1.0
     brake_effect_weight: float = 1.0
@@ -838,8 +837,6 @@ def _fully_braked_position_works(
 def _brake_grid_position(
     brake_min_deg: float,
     brake_max_deg: float,
-    *,
-    position_count: int = 2,
 ) -> float:
     """Brake lever angle (degrees) of the fully braked
     grid position, computed exactly like the brake grids
@@ -855,7 +852,6 @@ def _brake_grid_position(
     grid = BrakeGridSettings(
         brake_min_deg=brake_min_deg,
         brake_max_deg=brake_max_deg,
-        position_count=position_count,
     )
     return grid.brake_positions_deg[-1]
 
@@ -1030,12 +1026,11 @@ def build_mixed_brake_grid(
     inputs: MixedBrakeInputs,
     definition: MechanismDefinition,
     *,
-    position_count: int = 5,
     motion: MotionProvider | None = None,
 ) -> _MixedBrakeGrid:
-    """Build the mechanism for every brake position of
-    the evenly spaced brake grid and simulate it over
-    the motion range.
+    """Build the mechanism for both limit brake positions
+    (unbraked and fully braked, issue #171) and simulate it
+    over the motion range.
 
     Positions whose mechanism cannot be built (for
     example because a candidate is not mountable there)
@@ -1067,7 +1062,6 @@ def build_mixed_brake_grid(
     grid = BrakeGridSettings(
         brake_min_deg=brake_min_deg,
         brake_max_deg=brake_max_deg,
-        position_count=position_count,
     )
     if motion is None:
         motion = _motion(inputs)
@@ -1176,15 +1170,14 @@ def build_mixed_brake_state(
     parameters: ParameterSet,
     *,
     brake_fraction: float,
-    position_count: int = 5,
     motion: MotionProvider | None = None,
 ) -> MixedBrakeState:
-    """Simulate one brake position of a (candidate)
+    """Simulate one limit brake position of a (candidate)
     parameter set.
 
     ``brake_fraction`` is the brake travel in [0, 1]
-    (0 % = unbraked, 100 % = fully braked); it is
-    snapped onto the evenly spaced brake grid.
+    (0 % = unbraked, 100 % = fully braked); it is snapped
+    onto the two-position brake grid (issue #171).
 
     Raises WorkflowError with a user-facing message
     when the mechanism cannot be built or simulated
@@ -1201,21 +1194,10 @@ def build_mixed_brake_state(
             inputs,
             parameters,
         ),
-        position_count=position_count,
         motion=motion,
     )
-    count = len(grid.fractions)
     index = int(
-        min(
-            max(
-                round(
-                    brake_fraction
-                    * (count - 1)
-                ),
-                0,
-            ),
-            count - 1,
-        )
+        min(max(round(brake_fraction), 0), 1)
     )
     state = grid.states[index]
     if state is None:
@@ -1350,10 +1332,8 @@ def single_brake_position_report(
 def mixed_brake_preview(
     inputs: MixedBrakeInputs,
     template: ParameterSet | None = None,
-    *,
-    position_count: int = 5,
 ) -> str:
-    """Simulate the start mechanism over all brake
+    """Simulate the start mechanism over both limit brake
     positions and return the HTML preview report."""
     if template is None:
         template = (
@@ -1365,7 +1345,6 @@ def mixed_brake_preview(
             inputs,
             template,
         ),
-        position_count=position_count,
     )
     if all(
         state is None
@@ -1489,7 +1468,6 @@ def run_mixed_brake_optimization(
     grid = BrakeGridSettings(
         brake_min_deg=inputs.brake_min_deg,
         brake_max_deg=inputs.brake_max_deg,
-        position_count=settings.brake_positions,
     )
     brake_positions = make_brake_grid(grid)
     motion = _motion(inputs)
@@ -1658,9 +1636,6 @@ def run_mixed_brake_optimization(
     result_grid = build_mixed_brake_grid(
         inputs,
         optimized_definition,
-        position_count=(
-            settings.brake_positions
-        ),
         motion=motion,
     )
     for _ in range(3):
@@ -1689,9 +1664,6 @@ def run_mixed_brake_optimization(
         result_grid = build_mixed_brake_grid(
             inputs,
             optimized_definition,
-            position_count=(
-                settings.brake_positions
-            ),
             motion=motion,
         )
     html = _brake_position_report(

@@ -213,7 +213,6 @@ def test_mixed_brake_result_csv_uses_input_convention_german():
         children_count=6,
         selection_count=3,
         max_generations=2,
-        brake_positions=5,
         workers=1,
         seed=42,
     )

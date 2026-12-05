@@ -133,7 +133,6 @@ def _optimizer(inputs):
     grid = BrakeGridSettings(
         brake_min_deg=inputs.brake_min_deg,
         brake_max_deg=inputs.brake_max_deg,
-        position_count=5,
     )
     brake_positions = make_brake_grid(grid)
     motion = _motion(inputs)
@@ -184,7 +183,6 @@ def test_optimized_mechanism_only_buildable_at_zero_percent():
     grid = build_mixed_brake_grid(
         inputs,
         inputs.definition,
-        position_count=5,
     )
     assert grid.states[0] is not None
     assert all(
@@ -213,7 +211,8 @@ def test_report_shows_target_curves_of_all_brake_positions():
     labels = [
         series["label"] for series in payload["curves"]
     ]
-    for pct in (0, 25, 50, 75, 100):
+    # Issue #171: only the two limit positions exist.
+    for pct in (0, 100):
         assert f"Soll Bremse {pct} %" in labels
     assert "Bremse 0 %" in labels
     assert "Bremse 100 %" not in labels

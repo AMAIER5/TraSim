@@ -1,12 +1,15 @@
 """analysis/brake_grid.py
 
-Brake grid with evenly spaced brake positions and derived
+Brake grid with the two limit brake positions and derived
 target curves.
 
 The brake lever travels between ``brake_min`` and ``brake_max``
-(unbraked reference at ``brake_min``).  Intermediate target
-curves are generated as shifted derivatives of the two given
-base curves: for a brake fraction ``f`` in [0, 1] the target is
+(unbraked reference at ``brake_min``, fully braked at
+``brake_max``).  Interpolated intermediate positions are not
+used (issue #171): the real braking effect is not linear in the
+rudder angle, and extra intermediate targets would only add
+constraints that reduce the degrees of freedom of the optimal
+solution.  For a brake fraction ``f`` in [0, 1] the target is
 the point-wise blend
 
     target_f(x) = (1 - f) * unbraked(x)
@@ -36,23 +39,18 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True)
 class BrakeGridSettings:
-    """Configuration of the evenly spaced brake grid.
+    """Configuration of the brake grid.
 
     ``brake_min_deg`` is the unbraked reference position (0 %
     brake travel), ``brake_max_deg`` the fully braked position
-    (100 % brake travel).
+    (100 % brake travel).  The grid always consists of exactly
+    these two limit positions (issue #171).
     """
 
     brake_min_deg: float
     brake_max_deg: float
-    position_count: int = 5
 
     def __post_init__(self) -> None:
-        if self.position_count < 2:
-            raise ValueError(
-                "position_count must be at least 2 "
-                "(unbraked and fully braked)."
-            )
         if self.brake_max_deg < self.brake_min_deg:
             raise ValueError(
                 "brake_max_deg must be greater than or "
@@ -61,14 +59,9 @@ class BrakeGridSettings:
 
     @property
     def fractions(self) -> tuple[float, ...]:
-        """Brake fractions of the grid positions (0..1)."""
-        count = self.position_count
-        if count == 2:
-            return (0.0, 1.0)
-        step = 1.0 / (count - 1)
-        return tuple(
-            index * step for index in range(count)
-        )
+        """Brake fractions of the two grid positions:
+        unbraked (0.0) and fully braked (1.0)."""
+        return (0.0, 1.0)
 
     @property
     def brake_positions_deg(self) -> tuple[float, ...]:

@@ -140,7 +140,6 @@ def _optimizer(inputs) -> MixedBrakeOptimizer:
     grid = BrakeGridSettings(
         brake_min_deg=inputs.brake_min_deg,
         brake_max_deg=inputs.brake_max_deg,
-        position_count=5,
     )
     brake_positions = make_brake_grid(grid)
     motion = _motion(inputs)
@@ -194,7 +193,6 @@ def test_attached_mechanism_is_non_blocking_at_unbraked():
     grid = build_mixed_brake_grid(
         inputs,
         inputs.definition,
-        position_count=5,
     )
     assert grid.states[0] is not None
     assert grid.states[-1] is None
@@ -207,7 +205,6 @@ def _unbraked_only_optimizer(inputs) -> MixedBrakeOptimizer:
     grid = BrakeGridSettings(
         brake_min_deg=inputs.brake_min_deg,
         brake_max_deg=inputs.brake_max_deg,
-        position_count=5,
     )
     brake_positions = make_brake_grid(grid)
     motion = _motion(inputs)
@@ -243,7 +240,6 @@ def test_candidate_blocking_at_unbraked_scores_worse():
     blocking_grid = build_mixed_brake_grid(
         blocks_inputs,
         blocks_inputs.definition,
-        position_count=5,
     )
     assert blocking_grid.states[0] is None
     assert blocking_grid.states[-1] is not None
@@ -276,7 +272,6 @@ def test_optimization_keeps_unbraked_non_blocking():
             children_count=8,
             selection_count=4,
             max_generations=2,
-            brake_positions=5,
             workers=1,
         ),
     )
@@ -291,6 +286,5 @@ def test_optimization_keeps_unbraked_non_blocking():
     result_grid = build_mixed_brake_grid(
         result_inputs,
         optimized,
-        position_count=5,
     )
     assert result_grid.states[0] is not None

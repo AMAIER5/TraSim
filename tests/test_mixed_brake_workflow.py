@@ -109,7 +109,6 @@ def test_short_optimization_over_grid(inputs):
         children_count=8,
         selection_count=4,
         max_generations=3,
-        brake_positions=5,
         transmission_angle_deg=15.0,
     )
     template = mixed_brake_parameter_template(
@@ -120,7 +119,8 @@ def test_short_optimization_over_grid(inputs):
         template,
         settings,
     )
-    assert len(result.brake_positions_deg) == 5
+    # Issue #171: only the two limit positions.
+    assert len(result.brake_positions_deg) == 2
     # Issue #118: the reported brake positions follow from
     # the optimized definition's brake lever angle range,
     # not from the fixed input grid.
@@ -181,7 +181,6 @@ def test_progress_callback_is_called(inputs):
         children_count=6,
         selection_count=3,
         max_generations=2,
-        brake_positions=3,
     )
     template = mixed_brake_parameter_template(
         inputs,
@@ -241,7 +240,6 @@ def test_stop_returns_best_so_far(inputs):
         children_count=6,
         selection_count=3,
         max_generations=20,
-        brake_positions=3,
     )
     template = mixed_brake_parameter_template(
         inputs,
@@ -271,17 +269,16 @@ def test_stop_returns_best_so_far(inputs):
     assert result.optimized_definition is not None
 
 
-def test_brake_positions_two_means_no_interpolation(
+def test_optimization_uses_only_limit_curves(
     inputs,
 ):
-    """Issue #90: brake_positions == 2 optimizes only the
-    unbraked and fully braked limit curves."""
+    """Issue #171: only the unbraked and fully braked limit
+    curves are optimized (no interpolated positions)."""
     settings = MixedBrakeSettings(
         population_size=6,
         children_count=6,
         selection_count=3,
         max_generations=2,
-        brake_positions=2,
     )
     template = mixed_brake_parameter_template(
         inputs,
@@ -291,7 +288,7 @@ def test_brake_positions_two_means_no_interpolation(
         template,
         settings,
     )
-    # Issue #118: the two reported limit positions are the
+    # Issue #118/#171: the two reported limit positions are the
     # optimized definition's own brake lever angle range.
     assert result.optimized_definition is not None
     brake = result.optimized_definition.get_lever(
@@ -322,7 +319,6 @@ def test_on_best_reports_improvements(inputs):
         # seeded short run needs a few more generations
         # before the initial best is improved.
         max_generations=8,
-        brake_positions=3,
     )
     template = mixed_brake_parameter_template(
         inputs,

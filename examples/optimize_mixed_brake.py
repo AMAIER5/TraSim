@@ -84,7 +84,6 @@ TARGET_BRAKED_FILE = (
     BASE_DIR / "target_curve_braked.csv"
 )
 
-BRAKE_POSITION_COUNT = 5
 MIN_TRANSMISSION_ANGLE_DEG = math.degrees(
     MIN_TRANSMISSION_ANGLE
 )
@@ -151,7 +150,6 @@ def main() -> None:
         brake_max_deg=math.degrees(
             brake.angle_max
         ),
-        position_count=BRAKE_POSITION_COUNT,
     )
     print(
         "\nBrake grid (deg): "

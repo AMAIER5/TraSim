@@ -70,7 +70,6 @@ TARGET_BRAKED_FILE = (
 )
 
 BRAKE_POSITIONS_DEG = (180.0, 190.0)
-BRAKE_POSITION_COUNT = 5
 
 
 @pytest.fixture
@@ -167,28 +166,16 @@ def _simulator() -> MechanismSimulator:
     return MechanismSimulator(motion=motion)
 
 
-def test_brake_grid_five_positions():
+def test_brake_grid_has_two_limit_positions():
+    """Issue #171: no interpolated intermediate positions."""
     grid = BrakeGridSettings(
         brake_min_deg=180.0,
         brake_max_deg=190.0,
-        position_count=BRAKE_POSITION_COUNT,
     )
-    assert grid.fractions == (
-        0.0,
-        0.25,
-        0.5,
-        0.75,
-        1.0,
-    )
-    assert grid.brake_positions_deg == (
-        180.0,
-        182.5,
-        185.0,
-        187.5,
-        190.0,
-    )
+    assert grid.fractions == (0.0, 1.0)
+    assert grid.brake_positions_deg == (180.0, 190.0)
     radians_grid = make_brake_grid(grid)
-    assert len(radians_grid) == BRAKE_POSITION_COUNT
+    assert len(radians_grid) == 2
     assert radians_grid[0] == pytest.approx(
         math.radians(180.0)
     )
@@ -201,7 +188,6 @@ def test_blended_targets_are_shifted_derivatives(
     grid = BrakeGridSettings(
         brake_min_deg=180.0,
         brake_max_deg=190.0,
-        position_count=BRAKE_POSITION_COUNT,
     )
     inputs = tuple(
         math.radians(angle)
@@ -219,7 +205,7 @@ def test_blended_targets_are_shifted_derivatives(
         grid.fractions,
         input_angles=inputs,
     )
-    assert len(targets) == BRAKE_POSITION_COUNT
+    assert len(targets) == len(grid.fractions)
     for fraction, target in zip(
         grid.fractions,
         targets,
@@ -258,7 +244,6 @@ def test_grid_positions_build_and_transmit(
     grid = BrakeGridSettings(
         brake_min_deg=180.0,
         brake_max_deg=190.0,
-        position_count=BRAKE_POSITION_COUNT,
     )
     for beta_deg in grid.brake_positions_deg:
         mechanism = builder.build(
