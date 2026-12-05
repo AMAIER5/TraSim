@@ -292,3 +292,64 @@ def test_read_target_curve_with_whitespace(
     assert curve.function(
         math.radians(40)
     ) == pytest.approx(math.radians(30))
+
+
+def test_read_german_mechanism_with_pivot_shift_columns(
+    tmp_path,
+):
+    """Issue #167: optional pivot-shift columns with a
+    German decimal comma must be parsed with the file's
+    convention, not with a plain ``float()``."""
+    path = tmp_path / "mechanism_optimized_EU.csv"
+    path.write_text(
+        "id;length_min;length_max;length_start;"
+        "angle_min;angle_max;angle_start;"
+        "pivot_x;pivot_y;pivot_z;"
+        "axis_x;axis_y;axis_z;"
+        "pivot_x_min;pivot_x_max;"
+        "pivot_y_min;pivot_y_max;"
+        "pivot_z_min;pivot_z_max;"
+        "brake_shift_x;brake_shift_y;brake_shift_z\n"
+        "1;40;100;60,5;-40;40;0;0;0;-260;0;0;0;"
+        "-1;1;-50;50;-311;-211;"
+        "0,23019901;-5,89618933;17,9766561\n",
+        encoding="utf-8",
+    )
+    definition = CsvReader.read_mechanism(path)
+    assert CsvReader.last_convention == GERMAN
+    lever = definition.levers[0]
+    assert lever.pivot_x_min == pytest.approx(-1.0)
+    assert lever.pivot_x_max == pytest.approx(1.0)
+    assert lever.pivot_y_min == pytest.approx(-50.0)
+    assert lever.pivot_z_max == pytest.approx(-211.0)
+    assert lever.brake_shift_x == pytest.approx(0.23019901)
+    assert lever.brake_shift_y == pytest.approx(-5.89618933)
+    assert lever.brake_shift_z == pytest.approx(17.9766561)
+
+
+def test_read_international_mechanism_with_pivot_shift_columns(
+    tmp_path,
+):
+    """Issue #167: the same pivot-shift columns in US
+    format must keep working."""
+    path = tmp_path / "mechanism_optimized_US.csv"
+    path.write_text(
+        "id,length_min,length_max,length_start,"
+        "angle_min,angle_max,angle_start,"
+        "pivot_x,pivot_y,pivot_z,"
+        "axis_x,axis_y,axis_z,"
+        "pivot_x_min,pivot_x_max,"
+        "pivot_y_min,pivot_y_max,"
+        "pivot_z_min,pivot_z_max,"
+        "brake_shift_x,brake_shift_y,brake_shift_z\n"
+        "1,40,100,60.5,-40,40,0,0,0,-260,0,0,0,"
+        "-1,1,-50,50,-311,-211,"
+        "0.23019901,-5.89618933,17.9766561\n",
+        encoding="utf-8",
+    )
+    definition = CsvReader.read_mechanism(path)
+    assert CsvReader.last_convention == INTERNATIONAL
+    lever = definition.levers[0]
+    assert lever.brake_shift_x == pytest.approx(0.23019901)
+    assert lever.brake_shift_y == pytest.approx(-5.89618933)
+    assert lever.brake_shift_z == pytest.approx(17.9766561)
