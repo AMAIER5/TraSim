@@ -178,7 +178,8 @@ class CsvReader:
         # cells keep the legacy fallback (angle_max).
         brake_position = (
             CsvReader._parse_optional_float(
-                row.get("brake_angle", "")
+                row.get("brake_angle", ""),
+                convention,
             )
         )
         if brake_position is not None:
@@ -236,32 +237,41 @@ class CsvReader:
             coupled=coupled,
             pivot_on=pivot_on,
             pivot_x_min=CsvReader._parse_optional_float(
-                row.get("pivot_x_min")
+                row.get("pivot_x_min"),
+                convention,
             ),
             pivot_x_max=CsvReader._parse_optional_float(
-                row.get("pivot_x_max")
+                row.get("pivot_x_max"),
+                convention,
             ),
             pivot_y_min=CsvReader._parse_optional_float(
-                row.get("pivot_y_min")
+                row.get("pivot_y_min"),
+                convention,
             ),
             pivot_y_max=CsvReader._parse_optional_float(
-                row.get("pivot_y_max")
+                row.get("pivot_y_max"),
+                convention,
             ),
             pivot_z_min=CsvReader._parse_optional_float(
-                row.get("pivot_z_min")
+                row.get("pivot_z_min"),
+                convention,
             ),
             pivot_z_max=CsvReader._parse_optional_float(
-                row.get("pivot_z_max")
+                row.get("pivot_z_max"),
+                convention,
             ),
             brake_position=brake_position,
             brake_shift_x=CsvReader._parse_optional_float(
-                row.get("brake_shift_x")
+                row.get("brake_shift_x"),
+                convention,
             ),
             brake_shift_y=CsvReader._parse_optional_float(
-                row.get("brake_shift_y")
+                row.get("brake_shift_y"),
+                convention,
             ),
             brake_shift_z=CsvReader._parse_optional_float(
-                row.get("brake_shift_z")
+                row.get("brake_shift_z"),
+                convention,
             ),
         )
         # Eagerly validate the optional pivot limits so an
@@ -308,12 +318,16 @@ class CsvReader:
     @staticmethod
     def _parse_optional_float(
         value: str | None,
+        convention: CsvConvention = INTERNATIONAL,
     ) -> float | None:
         """Parse an optional float value (empty CSV cells
-        and missing columns become None)."""
+        and missing columns become None) in the file's
+        convention (issue #167: a German decimal comma in
+        the pivot-shift columns must not break the
+        import)."""
         if value is None or value.strip() == "":
             return None
-        return float(value)
+        return convention.parse_float(value)
 
     @staticmethod
     def _parse_optional_int(
