@@ -207,9 +207,9 @@ gebremst = verschobener Drehpunkt, identische Koppelstangen).
 
 - Die gebremste Zielkurve wird wie im Mischer-Modus als
   zweite Datei ausgewählt; das Auswahlfeld wird aktiviert,
-  sobald ein Hebelpaar erkannt wird („Beispiel-Dateien
-  laden“ lädt `pivot_shift_mechanism.csv` mit beiden
-  Zielkurven).
+  sobald ein Hebelpaar erkannt wird. (Issue #172: Im
+  Pivot-Shift-Modus gibt es keinen „Beispiel-Dateien
+  laden“ mehr.)
 - Bei mehreren Hebelpaaren wählt der Schalter
   **Shift-Hebel des verschobenen Drehpunkts** das Paar.
 - Die Zielkurven werden in der gemeinsamen Tabelle

@@ -45,15 +45,22 @@ from simulation.mechanism_simulator import (
     MechanismSimulator,
 )
 from simulation.motion_range import MotionRange
+from tests.pivot_shift_fixture import (
+    PIVOT_SHIFT_MECHANISM_CSV,
+    pivot_shift_mechanism_file,
+)
 
 EXAMPLES_DIR = (
     Path(__file__).parent.parent / "examples"
 )
 
 
-def load_inputs():
+def load_inputs(tmp_path=None):
+    import tempfile
+    if tmp_path is None:
+        tmp_path = tempfile.mkdtemp()
     definition = CsvReader.read_mechanism(
-        EXAMPLES_DIR / "pivot_shift_mechanism.csv",
+        pivot_shift_mechanism_file(tmp_path),
     )
     targets = (
         TargetCurve.from_csv(

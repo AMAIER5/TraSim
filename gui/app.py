@@ -376,32 +376,6 @@ def _mixed_brake_example_files() -> (
     )
 
 
-def _two_curve_example_files(
-    pivot: bool,
-) -> tuple[str, str, str]:
-    """Example files of the currently active mode: the
-    brake-lever mixer example or the pivot-shift
-    (brake-lever-less) example; both share the
-    unbraked/braked target curve examples."""
-    if not pivot:
-        return _mixed_brake_example_files()
-    example_dir = _mixed_brake_example_dir()
-    return (
-        (
-            example_dir
-            / "pivot_shift_mechanism.csv"
-        ).read_text(encoding="utf-8"),
-        (
-            example_dir
-            / "target_curve_unbraked.csv"
-        ).read_text(encoding="utf-8"),
-        (
-            example_dir
-            / "target_curve_braked.csv"
-        ).read_text(encoding="utf-8"),
-    )
-
-
 def _target_curve_from_csv_text(
     text: str,
 ):
@@ -454,76 +428,68 @@ if mixed_mode or pivot_mode:
         if mixed_mode
         else "Pivot-Shift-Modus"
     )
-    with st.expander(
-        f"{mode_label}: Beispiel-Dateien laden"
-    ):
-        st.caption(
-            "Der geladene Mechanismus enthält einen "
-            "Hebel mit pivot_on (Mischerhebel). "
-            "Zusätzlich zu Zielkurve 1 (curve1.csv) wird "
-            "eine zweite Zielkurve für die voll "
-            "gebremste Stellung benötigt (Zielkurve 2, "
-            "curve2.csv); die "
-            "Zielkurven der übrigen Bremsstellungen "
-            "werden interpoliert."
-            if mixed_mode
-            else "Der geladene Mechanismus enthält ein "
-            "Hebelpaar mit gemeinsamem Drehpunkt. "
-            "Der gebremste Zustand entsteht durch "
-            "Verschieben dieses Drehpunkts im "
-            "definierten Raum; zusätzlich zur "
-            "Zielkurve 1 (curve1.csv) wird eine zweite "
-            "Zielkurve für die voll gebremste "
-            "Stellung benötigt."
-        )
-        load_examples = st.button(
-            "Beispiel-Dateien laden",
-            key=(
-                "mixed_brake_examples_button"
-                if mixed_mode
-                else "pivot_shift_examples_button"
-            ),
-        )
-        if load_examples:
-            (
-                mechanism_example,
-                unbraked_example,
-                braked_example,
-            ) = _two_curve_example_files(
-                pivot=pivot_mode,
-            )
-            st.session_state[
-                "mixed_brake_mechanism"
-            ] = mechanism_example
-            st.session_state[
-                "mixed_brake_unbraked"
-            ] = unbraked_example
-            st.session_state[
-                "mixed_brake_braked"
-            ] = braked_example
-            st.rerun()
-        braked_text = None
-        if braked_upload is not None:
-            braked_text = (
-                braked_upload.getvalue().decode(
-                    "utf-8",
-                )
-            )
-        elif (
-            "mixed_brake_mechanism"
-            in st.session_state
+    if mixed_mode:
+        # Issue #172: example files are only offered in the
+        # mixed brake mode; the pivot shift mode no longer
+        # has an example loader.
+        with st.expander(
+            f"{mode_label}: Beispiel-Dateien laden"
         ):
-            braked_text = st.session_state[
-                "mixed_brake_braked"
-            ]
-        if braked_text is None:
-            st.info(
-                "Bitte die Zielkurve 2 (curve2.csv) "
-                "hochladen oder die Beispiel-Dateien "
-                f"laden, um den {mode_label} zu "
-                "starten."
+            st.caption(
+                "Der geladene Mechanismus enth\u00e4lt einen "
+                "Hebel mit pivot_on (Mischerhebel). "
+                "Zus\u00e4tzlich zu Zielkurve 1 (curve1.csv) "
+                "wird eine zweite Zielkurve f\u00fcr die voll "
+                "gebremste Stellung ben\u00f6tigt (Zielkurve 2, "
+                "curve2.csv); optimiert wird auf den beiden "
+                "Grenzkurven (ungebremst und voll gebremst)."
             )
-            st.stop()
+            load_examples = st.button(
+                "Beispiel-Dateien laden",
+                key="mixed_brake_examples_button",
+            )
+            if load_examples:
+                (
+                    mechanism_example,
+                    unbraked_example,
+                    braked_example,
+                ) = _mixed_brake_example_files()
+                st.session_state[
+                    "mixed_brake_mechanism"
+                ] = mechanism_example
+                st.session_state[
+                    "mixed_brake_unbraked"
+                ] = unbraked_example
+                st.session_state[
+                    "mixed_brake_braked"
+                ] = braked_example
+                st.rerun()
+    braked_text = None
+    if braked_upload is not None:
+        braked_text = (
+            braked_upload.getvalue().decode(
+                "utf-8",
+            )
+        )
+    elif (
+        "mixed_brake_mechanism"
+        in st.session_state
+    ):
+        braked_text = st.session_state[
+            "mixed_brake_braked"
+        ]
+    if braked_text is None:
+        st.info(
+            "Bitte die Zielkurve 2 (curve2.csv) "
+            "hochladen"
+            + (
+                " oder die Beispiel-Dateien laden"
+                if mixed_mode
+                else ""
+            )
+            + f", um den {mode_label} zu starten."
+        )
+        st.stop()
     if mixed_mode:
         try:
             mixed_inputs = (

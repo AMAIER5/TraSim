@@ -22,6 +22,10 @@ from gui.workflow import (
     mean_input_angle,
     with_target_points,
 )
+from tests.pivot_shift_fixture import (
+    PIVOT_SHIFT_MECHANISM_CSV,
+    pivot_shift_mechanism_file,
+)
 
 EXAMPLES_DIR = (
     Path(__file__).parent.parent / "examples"
@@ -30,9 +34,7 @@ EXAMPLES_DIR = (
 
 def _loaded_inputs():
     return load_inputs(
-        (
-            EXAMPLES_DIR / "pivot_shift_mechanism.csv"
-        ).read_text(encoding="utf-8"),
+        PIVOT_SHIFT_MECHANISM_CSV,
         (
             EXAMPLES_DIR
             / "target_curve_unbraked.csv"

@@ -34,6 +34,10 @@ from mechanism_io.csv_convention import (
     INTERNATIONAL,
     output_convention_for,
 )
+from tests.pivot_shift_fixture import (
+    PIVOT_SHIFT_MECHANISM_CSV,
+    pivot_shift_mechanism_file,
+)
 
 EXAMPLES_DIR = Path(__file__).parent.parent / "examples"
 
@@ -54,9 +58,7 @@ def _to_german(text: str) -> str:
 
 
 def _pivot_shift_csvs(german: bool):
-    mechanism = (
-        EXAMPLES_DIR / "pivot_shift_mechanism.csv"
-    ).read_text(encoding="utf-8")
+    mechanism = PIVOT_SHIFT_MECHANISM_CSV
     unbraked = (
         EXAMPLES_DIR / "target_curve_unbraked.csv"
     ).read_text(encoding="utf-8")
