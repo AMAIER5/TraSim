@@ -26,7 +26,11 @@ from pathlib import Path
 import pytest
 
 from analysis.curve_plotter import mechanism_states_from_results
-from gui.pivot_shift_workflow import load_pivot_shift_inputs
+from gui.pivot_shift_workflow import (
+    load_pivot_shift_inputs,
+    pivot_shift_parameter_template,
+    pivot_shift_preview,
+)
 from mechanics.pivot_shift_builder import PivotShiftBuilder
 from model.mechanism_definition import (
     propagate_coupled_angles,
@@ -308,3 +312,24 @@ def test_issue150_default_settings_in_source():
     # Issue #171: the "Interpolierte Bremsstellungen"
     # input no longer exists.
     assert "Interpolierte Bremsstellungen" not in source
+
+
+def test_pivot_shift_preview_with_nonzero_drive_shaft_offset():
+    """The issue #149 mechanism's drive lever starts at
+    187.13 deg while the target curve's support mean is 0 deg,
+    so the drive shaft offset is non-zero.  The start-mechanism
+    preview must simulate in the drive lever's own angle frame
+    exactly once - applying the offset twice ran the drive
+    lever outside its angle range and falsely reported
+    "Die Mechanik blockiert im Bewegungsbereich" (so the initial
+    mechanism could never be compared with the optimized one)."""
+    inputs = load_pivot_shift_inputs(
+        ISSUE149_MECHANISM,
+        TARGET_CURVE,
+        TARGET_CURVE,
+        shift_lever_id=2,
+    )
+    template = pivot_shift_parameter_template(inputs)
+    html = pivot_shift_preview(inputs, template)
+    assert "Soll Zielkurve 1" in html
+    assert "Mechanism" in html or "mechanism" in html
