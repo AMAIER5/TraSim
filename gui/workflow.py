@@ -1368,17 +1368,44 @@ def build_report_html(
     plotter = CurvePlotter(title=title)
     final_result = results[-1]
     drive_result = results[0]
-    output_angle = (
-        mechanism.stages[-1].output_angle
-        if mechanism.stages
-        else middle_output_angle(inputs)
-    )
     input_offset = (
         drive_result.input_angles[0]
         - inputs.input_angles[0]
     )
+    # Issue #186: anchor the output offset at the ACTUAL
+    # simulated output angle at the middle support position,
+    # not at the reference angle of the stage.  When the
+    # mean of all input angles differs from the middle
+    # support input (asymmetric target curves, or a reloaded
+    # optimized mechanism whose drive lever start angle
+    # differs from the target mean), the drive lever is not
+    # exactly at its reference angle at the middle index,
+    # so the reference-based offset shifts the whole Ist
+    # curve in the Y axis.
+    middle_index = (
+        middle_position_index(inputs.point_count)
+        - 1
+    )
+    if final_result.output_angles:
+        output_anchor = (
+            final_result.output_angles[
+                min(
+                    middle_index,
+                    len(
+                        final_result.output_angles
+                    )
+                    - 1,
+                )
+            ]
+        )
+    elif mechanism.stages:
+        output_anchor = (
+            mechanism.stages[-1].output_angle
+        )
+    else:
+        output_anchor = middle_output_angle(inputs)
     output_offset = (
-        output_angle
+        output_anchor
         - middle_output_angle(inputs)
     )
     plotter.set_target_curve(
