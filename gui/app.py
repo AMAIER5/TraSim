@@ -111,6 +111,34 @@ def _download_content() -> str:
     return ""
 
 
+def _timestamp_prefix() -> str:
+    """Issue #185: filename prefix with the timestamp of the
+    last change (adopted optimization result or manual edit),
+    formatted as YYYYMMDD_HHMM.  Falls back to the current
+    time when no change has been recorded yet."""
+    from datetime import datetime
+
+    stamp = st.session_state.get("last_change_timestamp")
+    if stamp is None:
+        stamp = datetime.now()
+    if isinstance(stamp, str):
+        from datetime import datetime as _dt
+
+        stamp = _dt.fromisoformat(stamp)
+    return stamp.strftime("%Y%m%d_%H%M")
+
+
+def _record_last_change() -> None:
+    """Issue #185: record the current time as the last change
+    (adopted optimization result or manual edit)."""
+    from datetime import datetime
+
+    store_session_state_stop_tolerant(
+        "last_change_timestamp",
+        datetime.now().isoformat(),
+    )
+
+
 st.title("TraSim — Getriebeoptimierung")
 st.caption(
     "Mechanismus und Zielkurve als CSV hochladen, "
@@ -1509,6 +1537,8 @@ def _persist_mechanism_edits():
             edits,
         )
     )
+    # Issue #185: manual edit counts as a change.
+    _record_last_change()
 
 
 edited_mechanism = st.data_editor(
@@ -1764,6 +1794,9 @@ if adopt_single:
         )
         + 1
     )
+    # Issue #185: adopting optimized values counts as a
+    # change.
+    _record_last_change()
     st.rerun()
 
 # Clear stale "Optimiert" cells as soon as the
@@ -2004,6 +2037,9 @@ if optimized_map and st.button(
         )
         + 1
     )
+    # Issue #185: adopting all optimized values counts as a
+    # change.
+    _record_last_change()
     st.rerun()
 
 overrides: dict[
@@ -2620,10 +2656,17 @@ def _debug_download_data() -> str:
 
 with result_tab:
     st.subheader("Ergebnis")
+    # Issue #182: the start button is disabled while an
+    # optimization is running, so it cannot be pushed twice.
+    optimization_running = st.session_state.get(
+        "optimization_running",
+        False,
+    )
     start_pressed = st.button(
         "Optimierung starten",
         type="primary",
         key="start_optimization_button",
+        disabled=optimization_running,
     )
     # Issue #169: all download buttons in one central place
     # next to the start button; disabled until an optimization
@@ -2643,6 +2686,9 @@ with result_tab:
         )
     )
     download_columns = st.columns(3)
+    # Issue #185: prefix every exported file name with the
+    # timestamp of the last change.
+    ts = _timestamp_prefix()
     with download_columns[0]:
         st.download_button(
             "Ergebnis-HTML herunterladen",
@@ -2652,12 +2698,12 @@ with result_tab:
                 else ""
             ),
             file_name=(
-                "mixed_brake_result.html"
+                f"{ts}_mixed_brake_result.html"
                 if mixed_result_state is not None
                 else (
-                    "pivot_shift_result.html"
+                    f"{ts}_pivot_shift_result.html"
                     if pivot_result_state is not None
-                    else "simulation_result.html"
+                    else f"{ts}_simulation_result.html"
                 )
             ),
             mime="text/html",
@@ -2667,7 +2713,7 @@ with result_tab:
         st.download_button(
             "Debug-Datei herunterladen (JSON)",
             data=_debug_download_data(),
-            file_name="debug_export.json",
+            file_name=f"{ts}_debug_export.json",
             mime="application/json",
             disabled=not has_result,
         )
@@ -2679,11 +2725,17 @@ with result_tab:
                 if has_result
                 else ""
             ),
-            file_name="mechanism_optimized.csv",
+            file_name=f"{ts}_mechanism_optimized.csv",
             mime="text/csv",
             disabled=not has_result,
         )
     if start_pressed:
+        # Issue #182: mark the optimization as running so the
+        # start button is disabled until the run finishes.
+        store_session_state_stop_tolerant(
+            "optimization_running",
+            True,
+        )
         if mixed_inputs is not None:
             mixed_settings = MixedBrakeSettings(
                 population_size=int(
@@ -2854,6 +2906,10 @@ with result_tab:
                     )
                 )
             except WorkflowError as error:
+                store_session_state_stop_tolerant(
+                    "optimization_running",
+                    False,
+                )
                 st.error(str(error))
                 st.stop()
             store_session_state_stop_tolerant(
@@ -2868,6 +2924,14 @@ with result_tab:
                 "intermediate_best",
                 None,
             )
+            # Issue #182: optimization finished.
+            store_session_state_stop_tolerant(
+                "optimization_running",
+                False,
+            )
+            # Issue #185: record the change time for the
+            # exported file names.
+            _record_last_change()
             try:
                 progress_mixed.empty()
                 st.rerun()
@@ -3043,6 +3107,10 @@ with result_tab:
                     )
                 )
             except WorkflowError as error:
+                store_session_state_stop_tolerant(
+                    "optimization_running",
+                    False,
+                )
                 st.error(str(error))
                 st.stop()
             store_session_state_stop_tolerant(
@@ -3061,6 +3129,14 @@ with result_tab:
                 "intermediate_best",
                 None,
             )
+            # Issue #182: optimization finished.
+            store_session_state_stop_tolerant(
+                "optimization_running",
+                False,
+            )
+            # Issue #185: record the change time for the
+            # exported file names.
+            _record_last_change()
             try:
                 progress_pivot.empty()
                 st.rerun()
@@ -3209,6 +3285,10 @@ with result_tab:
                 )
             )
         except WorkflowError as error:
+            store_session_state_stop_tolerant(
+                "optimization_running",
+                False,
+            )
             st.error(str(error))
             st.stop()
 
@@ -3224,6 +3304,14 @@ with result_tab:
             "intermediate_best",
             None,
         )
+        # Issue #182: optimization finished.
+        store_session_state_stop_tolerant(
+            "optimization_running",
+            False,
+        )
+        # Issue #185: record the change time for the exported
+        # file names.
+        _record_last_change()
         history = (
             result.fitness_history
         )

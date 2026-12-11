@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from analysis.target_curve import TargetCurve
+from mechanism_io.rod_lengths import rod_lengths
 from model.mechanism_definition import (
     MechanismDefinition,
 )
@@ -185,6 +186,25 @@ def build_debug_dict(
         export["optimized_mechanism"] = definition_dict(
             optimized_definition
         )
+        # Issue #183: coupler rod lengths of the optimized
+        # mechanism for CAD documentation.
+        export["optimized_coupler_rods"] = [
+            {
+                "driver_id": rod.driver_id,
+                "driven_id": rod.driven_id,
+                "length_mm": rod.length,
+            }
+            for rod in rod_lengths(optimized_definition)
+        ]
+    # Issue #183: coupler rod lengths of the initial mechanism.
+    export["initial_coupler_rods"] = [
+        {
+            "driver_id": rod.driver_id,
+            "driven_id": rod.driven_id,
+            "length_mm": rod.length,
+        }
+        for rod in rod_lengths(initial_definition)
+    ]
     if optimized_mechanism_csv:
         export["optimized_mechanism_csv"] = (
             optimized_mechanism_csv

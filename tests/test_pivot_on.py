@@ -129,8 +129,12 @@ def test_pivot_on_roundtrip(tmp_path):
     lines = output.read_text(
         encoding="utf-8"
     ).splitlines()
-    assert lines[0].endswith("pivot_on")
-    assert lines[1].endswith("lever3")
+    # Issue #183: driven levers append rod_length as the
+    # last column, after pivot_on.
+    assert lines[0].endswith("rod_length")
+    assert "pivot_on" in lines[0].split(",")
+    pivot_on_index = lines[0].split(",").index("pivot_on")
+    assert lines[1].split(",")[pivot_on_index] == "lever3"
 
 
 def test_write_pivot_on_last_column(tmp_path):
@@ -144,5 +148,7 @@ def test_write_pivot_on_last_column(tmp_path):
         .splitlines()[0]
         .split(",")
     )
-    assert header[-1] == "pivot_on"
-    assert header[-2] == "coupled"
+    # Issue #183: driven levers append rod_length last.
+    assert header[-1] == "rod_length"
+    assert header[-2] == "pivot_on"
+    assert header[-3] == "coupled"

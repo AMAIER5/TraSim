@@ -16,6 +16,7 @@ from mechanism_io.csv_convention import (
     CsvConvention,
     INTERNATIONAL,
 )
+from mechanism_io.rod_lengths import rod_length_map
 from model.mechanism_definition import MechanismDefinition
 from model.simulation_config import SimulationConfig
 
@@ -165,6 +166,19 @@ class CsvWriter:
             lever.has_brake_shift
             for lever in mechanism.levers
         )
+        # Issue #183: the coupler rod length between a driver
+        # and a driven lever is part of the documentation, but
+        # only when at least one lever is driven, so mechanisms
+        # without rods keep the exact previous CSV layout.
+        include_rod_length = any(
+            lever.driver is not None
+            for lever in mechanism.levers
+        )
+        rod_map: dict[int, float] = (
+            rod_length_map(mechanism)
+            if include_rod_length
+            else {}
+        )
 
         with Path(path).open(
             "w",
@@ -241,6 +255,14 @@ class CsvWriter:
                         "brake_shift_z",
                     )
                     if include_brake_shift
+                    else ()
+                )
+                + (
+                    # Issue #183: rod length of the coupler
+                    # rod driving this lever, persisted only
+                    # when at least one lever is driven.
+                    ("rod_length",)
+                    if include_rod_length
                     else ()
                 )
             )
@@ -358,5 +380,16 @@ class CsvWriter:
                             lever.brake_shift_z,
                         )
                         if include_brake_shift
+                    )
+                    + tuple(
+                        (
+                            convention.format_float(
+                                rod_map[lever.id]
+                            )
+                            if lever.id in rod_map
+                            else ""
+                        )
+                        for _ in (0,)
+                        if include_rod_length
                     )
                 )

@@ -102,7 +102,10 @@ def test_csv_round_trip_of_brake_angle(
     header = path.read_text(encoding="utf-8")
     header = header.splitlines()[0]
     assert header.startswith(LEGACY_HEADER)
-    assert header.endswith("brake_angle")
+    # Issue #183: driven levers add the rod_length column at
+    # the end, after the optional brake_angle column.
+    assert "brake_angle" in header.split(",")
+    assert header.endswith("rod_length")
     reloaded = CsvReader.read_mechanism(path)
     reloaded_brake = reloaded.get_lever(brake_id)
     assert reloaded_brake.brake_position == (
@@ -123,7 +126,13 @@ def test_csv_layout_unchanged_without_brake_angle(
     path = tmp_path / "m.csv"
     CsvWriter.write_mechanism(mixer_definition, path)
     header = path.read_text(encoding="utf-8")
-    assert header.splitlines()[0] == LEGACY_HEADER
+    # Issue #183: the mixer has driven levers, so the
+    # rod_length column is appended after the legacy
+    # header; without drivers the layout is unchanged.
+    assert (
+        header.splitlines()[0]
+        == LEGACY_HEADER + ",rod_length"
+    )
     reloaded = CsvReader.read_mechanism(path)
     assert all(
         lever.brake_position is None
