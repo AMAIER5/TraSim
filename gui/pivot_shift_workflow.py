@@ -122,7 +122,7 @@ class PivotShiftSettings:
     max_generations: int = 40
     stagnation_limit: int = 20
     stagnation_tolerance: float = 1e-8
-    target_fitness: float = 0.005
+    target_fitness: float = 2.5e-5
     transmission_angle_deg: float = (
         math.degrees(MIN_TRANSMISSION_ANGLE)
     )
