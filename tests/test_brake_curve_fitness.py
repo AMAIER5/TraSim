@@ -279,3 +279,81 @@ def test_default_point_weights_keep_neutral_scale():
     fitness = BrakeCurveFitness().evaluate(pairs)
     # weighted_sum = 1*1 + 1*1 = 2, max_term = 1
     assert isclose(fitness, 3.0)
+
+
+def test_deviation_power_two_squares_errors():
+    """With deviation_power=2 the pair error is the mean
+    squared deviation instead of the mean absolute one."""
+    target = identity_target()
+    pair = (offset_simulation(target, 2.0), target)
+    linear = BrakeCurveFitness(deviation_power=1.0)
+    squared = BrakeCurveFitness(deviation_power=2.0)
+    # power 1: error 2.0 -> fitness = 1*1*2 + 1*2 = 4
+    assert isclose(linear.evaluate([pair]), 4.0)
+    # power 2: error 4.0 -> fitness = 1*1*4 + 1*4 = 8
+    assert isclose(squared.evaluate([pair]), 8.0)
+
+
+def test_deviation_power_penalizes_large_deviations_overproportionally():
+    """Two curves with the same mean absolute deviation must
+    rank equally at power 1, but the one with the larger single
+    deviation must rank worse at power 2."""
+    target = identity_target()
+    concentrated = SimulationResult(
+        input_angles=(0.0, 1.0, 2.0),
+        output_angles=(0.0, 1.0, 4.0),
+        success=True,
+    )
+    spread = SimulationResult(
+        input_angles=(0.0, 1.0, 2.0),
+        output_angles=(1.0, 2.0, 2.0),
+        success=True,
+    )
+    pairs_concentrated = [(concentrated, target)]
+    pairs_spread = [(spread, target)]
+    linear = BrakeCurveFitness(deviation_power=1.0)
+    squared = BrakeCurveFitness(deviation_power=2.0)
+    # both have mean absolute deviation 2/3
+    assert isclose(
+        linear.evaluate(pairs_concentrated),
+        linear.evaluate(pairs_spread),
+    )
+    # mean squared deviations: 4/3 vs 2/3
+    assert squared.evaluate(
+        pairs_concentrated
+    ) > squared.evaluate(pairs_spread)
+    assert isclose(
+        squared.evaluate(pairs_concentrated),
+        2.0 * (4.0 / 3.0),
+    )
+    assert isclose(
+        squared.evaluate(pairs_spread),
+        2.0 * (2.0 / 3.0),
+    )
+
+
+def test_deviation_power_applies_to_discrete_curves():
+    """The power applies to the weighted discrete path as
+    well; the normalization by the weight sum is kept."""
+    target = TargetCurve.from_points_strict(
+        (0.0, 1.0, 2.0),
+        (0.0, 1.0, 2.0),
+        weights=(1.0, 2.0, 1.0),
+    )
+    pair = (discrete_offset_simulation(target, 2.0), target)
+    squared = BrakeCurveFitness(deviation_power=2.0)
+    # every deviation is 2.0, so the weighted mean of the
+    # squares is 4.0 regardless of the weights; the curve
+    # scale is mean(weights) = 4/3:
+    # fitness = 1*(4/3)*4 + 1*4 = 28/3
+    assert isclose(squared.evaluate([pair]), 28.0 / 3.0)
+    linear = BrakeCurveFitness(deviation_power=1.0)
+    # fitness = 1*(4/3)*2 + 1*2 = 14/3
+    assert isclose(linear.evaluate([pair]), 14.0 / 3.0)
+
+
+def test_deviation_power_must_be_positive():
+    with pytest.raises(ValueError):
+        BrakeCurveFitness(deviation_power=0.0)
+    with pytest.raises(ValueError):
+        BrakeCurveFitness(deviation_power=-2.0)

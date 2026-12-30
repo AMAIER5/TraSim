@@ -129,6 +129,7 @@ class PivotShiftSettings:
     transmission_weight: float = 1.0
     shift_effect_weight: float = 1.0
     gradient_weight: float = 0.0
+    deviation_power: float = 2.0
     workers: int = 0
     seed: int = 42
 
@@ -537,6 +538,7 @@ def _evaluator(
         weights=(1.0, 1.0),
         max_weight=1.0,
         gradient_weight=(settings.gradient_weight),
+        deviation_power=(settings.deviation_power),
     )
     constraint = TransmissionAngleConstraint(
         minimum_angle=math.radians(
@@ -948,6 +950,7 @@ def run_pivot_shift_optimization(
         weights=(1.0, 1.0),
         max_weight=1.0,
         gradient_weight=(settings.gradient_weight),
+        deviation_power=(settings.deviation_power),
     )
     constraint = TransmissionAngleConstraint(
         minimum_angle=math.radians(
