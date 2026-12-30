@@ -304,3 +304,14 @@ def test_minimum_transmission_angle_reported():
     assert math.isfinite(
         result.best_score,
     )
+
+
+def test_default_settings_use_squared_deviations():
+    """The pivot shift optimization weights large
+    deviations overproportionally by default (power 2),
+    while both curves keep equal weights.  The target
+    fitness default is squared accordingly
+    (0.005 ** 2 = 2.5e-5, the former rad-scale value)."""
+    settings = PivotShiftSettings()
+    assert settings.deviation_power == 2.0
+    assert settings.target_fitness == 2.5e-5

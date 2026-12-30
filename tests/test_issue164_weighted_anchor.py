@@ -8,11 +8,13 @@ weighted curve.  Two parts:
    weight-100 curve must score far better than one matching
    the weight-1 curve.
 2. The output anchor (``_reference_output_angle``) is the
-   WEIGHTED mean of both curves' middle outputs, so a heavily
-   weighted curve also dominates the output frame (the plain
-   mean biased the frame toward the weakly weighted curve,
-   which is why the weight-100 curve was not matched).  The
-   weighted mean stays symmetric in the curve order (#155).
+   UNBRAKED curve's middle output: the unbraked build sits in
+   its start pose at the middle of the motion grid, so the
+   anchored unbraked curve is pinned to this reference at the
+   middle support point.  Mapping the reference onto the
+   unbraked curve's own middle output pins that point to its
+   target value; the braked curve's middle remains the free
+   compromise of the single global output offset.
 """
 
 from __future__ import annotations
@@ -107,7 +109,7 @@ def test_fitness_prioritizes_heavily_weighted_curve():
     assert score_heavy < score_light / 10.0
 
 
-def test_anchor_is_weighted_mean_of_curve_middles():
+def test_anchor_is_unbraked_curve_middle_output():
     inputs = load_pivot_shift_inputs(
         MECHANISM,
         CURVE_1,
@@ -117,15 +119,15 @@ def test_anchor_is_weighted_mean_of_curve_middles():
         motion_step_deg=5.0,
     )
     anchor = _pivot_reference(inputs)
-    # curve 1 middle output is 0 deg with weight 100, curve 2
-    # middle is 60 deg with weight 1 -> weighted mean ~0.59 deg
+    # the anchor is the UNBRAKED curve's middle output (0 deg),
+    # independent of the braked curve's middle (60 deg) and of
+    # the per-curve weights (100 vs 1)
     assert math.degrees(anchor) == pytest.approx(
-        (100.0 * 0.0 + 1.0 * 60.0) / 101.0,
-        abs=1e-9,
+        0.0, abs=1e-9
     )
 
 
-def test_anchor_unweighted_is_plain_mean():
+def test_anchor_ignores_braked_curve_and_weights():
     inputs = load_pivot_shift_inputs(
         MECHANISM,
         CURVE_1_UNWEIGHTED,
@@ -134,12 +136,14 @@ def test_anchor_unweighted_is_plain_mean():
         motion_travel_deg=70.0,
         motion_step_deg=5.0,
     )
+    # unweighted curves: still the unbraked middle (0 deg),
+    # not the plain mean of both middles (30 deg)
     assert math.degrees(
         _pivot_reference(inputs)
-    ) == pytest.approx(30.0)
+    ) == pytest.approx(0.0, abs=1e-9)
 
 
-def test_anchor_stays_order_independent_with_weights():
+def test_anchor_follows_the_unbraked_curve_when_swapped():
     ab = load_pivot_shift_inputs(
         MECHANISM,
         CURVE_1,
@@ -156,9 +160,14 @@ def test_anchor_stays_order_independent_with_weights():
         motion_travel_deg=70.0,
         motion_step_deg=5.0,
     )
-    assert _pivot_reference(ab) == pytest.approx(
+    # the anchor deliberately follows whichever curve is
+    # loaded as the unbraked one: 0 deg vs 60 deg
+    assert math.degrees(
+        _pivot_reference(ab)
+    ) == pytest.approx(0.0, abs=1e-9)
+    assert math.degrees(
         _pivot_reference(ba)
-    )
+    ) == pytest.approx(60.0, abs=1e-9)
 
 
 def _pivot_run(curve2):
