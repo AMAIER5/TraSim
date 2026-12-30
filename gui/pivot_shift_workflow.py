@@ -438,18 +438,6 @@ def _union_support(
     return tuple(sorted(combined))
 
 
-def _curve_weight_level(
-    curve: TargetCurve,
-) -> float:
-    """Mean per-support-point weight of a curve (1.0 when the
-    curve carries no weights); used as the curve's weight level
-    (issue #164)."""
-    weights = getattr(curve, "weights", None)
-    if not weights:
-        return 1.0
-    return sum(weights) / len(weights)
-
-
 def _middle_output(
     curve: TargetCurve,
     fallback_support: tuple[float, ...],
@@ -471,35 +459,23 @@ def _reference_output_angle(
     inputs: PivotShiftInputs,
 ) -> float:
     """Anchor the output lever's start angle is mapped onto
-    (radians): the WEIGHTED mean of both target curves' raw outputs,
-    weighted by each curve's weight level (issue #164: a heavily
-    weighted curve dominates the anchor)
-    at their respective middle support positions (issue
-    #155: the mean is symmetric, so swapping the two curve
-    files no longer biases the optimization toward the
-    first curve).  Both curves stay in the same raw frame,
-    so the data-side difference between them is
-    preserved."""
+    (radians): the raw target output of the UNBRAKED curve at
+    its middle support position.
+
+    The unbraked build sits exactly in its start pose at the
+    middle of the motion grid, so the anchored unbraked curve
+    passes through this reference at the middle support point.
+    Mapping the reference onto the unbraked curve's own middle
+    output pins that point to its target value; the braked
+    curve's middle remains the free compromise of the single
+    global output offset (the physical brake-shaft shift moves
+    both curves together, so one curve's middle must lead)."""
     support = inputs.input_angles
     if support is None:
         support = tuple(
             angle for angle in _motion_range(inputs)
         )
-    # Issue #164: weight-aware anchor - each curve's middle
-    # output is weighted by its own weight level, so a heavily
-    # weighted curve dominates the anchor (still symmetric in
-    # the curve order, issue #155).
-    unbraked_weight = _curve_weight_level(inputs.unbraked)
-    braked_weight = _curve_weight_level(inputs.braked)
-    middle_unbraked = _middle_output(inputs.unbraked, support)
-    middle_braked = _middle_output(inputs.braked, support)
-    total_weight = unbraked_weight + braked_weight
-    if total_weight <= 0.0:
-        return 0.5 * (middle_unbraked + middle_braked)
-    return (
-        unbraked_weight * middle_unbraked
-        + braked_weight * middle_braked
-    ) / total_weight
+    return _middle_output(inputs.unbraked, support)
 
 
 def _motion_range(

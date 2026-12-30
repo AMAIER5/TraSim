@@ -6,9 +6,18 @@ asymmetries were:
 
 - the output anchor used only the FIRST curve's middle output
   (``_reference_output_angle``), biasing the solution toward
-  curve 1 - now the symmetric mean of both curves,
+  curve 1 - temporarily the symmetric mean of both curves,
 - the motion support grid came from the first curve only -
   now the union of both curves' support grids.
+
+Update: the pivot-shift anchor deliberately follows the
+UNBRAKED curve's middle output again (the unbraked build sits
+in its start pose at the middle of the motion grid, so its
+middle point is pinned to the anchor).  Which curve leads is
+now an explicit modeling decision (the unbraked curve), not an
+upload-order artifact; the motion grid stays the order-
+independent union of both support grids.  The mixed-brake
+anchor keeps its symmetric mean.
 """
 
 from __future__ import annotations
@@ -103,18 +112,18 @@ def _pivot_inputs(first, second):
     )
 
 
-def test_reference_anchor_is_order_independent_pivot():
+def test_reference_anchor_follows_unbraked_curve_pivot():
     ab = _pivot_inputs(CURVE_A, CURVE_B)
     ba = _pivot_inputs(CURVE_B, CURVE_A)
+    # the anchor is the UNBRAKED curve's middle output
+    # (middle support of the 11-point grid is input 0 deg):
+    # curve A -> 0 deg, curve B -> 60 deg.  Swapping the files
+    # deliberately moves the anchor to the new unbraked curve.
     assert _pivot_reference(ab) == pytest.approx(
-        _pivot_reference(ba)
+        math.radians(0.0)
     )
-    # the anchor is the mean of both curves' middle outputs
-    # (middle support of the 11-point grid is input 0 deg)
-    mid_a = math.radians(0.0)
-    mid_b = math.radians(60.0)
-    assert _pivot_reference(ab) == pytest.approx(
-        0.5 * (mid_a + mid_b)
+    assert _pivot_reference(ba) == pytest.approx(
+        math.radians(60.0)
     )
 
 
@@ -176,111 +185,24 @@ def _short_settings():
     )
 
 
-def _per_curve_errors(result, inputs, curve_a, curve_b):
-    """Error of the best solution's two positions against
-    each of the two target curves."""
-    from analysis.brake_curve_fitness import BrakeCurveFitness
-    from mechanics.pivot_shift_builder import PivotShiftBuilder
-    from optimization.pivot_shift_optimizer import (
-        PivotShiftOptimizer,
-    )
-    from optimization.parameter_set import ParameterSet
-    from dataclasses import replace
-    from simulation.mechanism_simulator import (
-        MechanismSimulator,
-    )
-    from gui.pivot_shift_workflow import (
-        _motion,
-        _reference_output_angle,
-    )
-
-    optimizer = PivotShiftOptimizer(
-        builder=PivotShiftBuilder(
-            inputs.definition,
-            shift_lever_id=inputs.shift_lever_id,
-        ),
-        simulator=MechanismSimulator(motion=_motion(inputs)),
-        fitness=BrakeCurveFitness(
-            weights=(1.0, 1.0),
-            max_weight=1.0,
-        ),
-        definition=inputs.definition,
-        targets=(curve_a, curve_b),
-        shift_lever_id=inputs.shift_lever_id,
-        anchor_output=True,
-        reference_output_angle=_reference_output_angle(
+def test_unbraked_middle_is_pinned_to_its_target():
+    """In both upload orders the anchored unbraked curve passes
+    through the unbraked target's middle output at the middle
+    support point (the anchor pins it there by construction);
+    the braked curve's middle stays the free compromise."""
+    for first, second in (
+        (CURVE_A, CURVE_B),
+        (CURVE_B, CURVE_A),
+    ):
+        inputs = _pivot_inputs(first, second)
+        result = run_pivot_shift_optimization(
             inputs,
-        ),
-    )
-    template = pivot_shift_parameter_template(inputs)
-    candidate = ParameterSet(
-        parameters=tuple(
-            replace(
-                parameter,
-                value=result.best_values[parameter.name],
-            )
-            for parameter in template.parameters
+            pivot_shift_parameter_template(inputs),
+            _short_settings(),
         )
-    )
-    shift = optimizer.shift_for(candidate)
-    offset = optimizer._output_offset(candidate)
-    unbraked = optimizer._cached_simulation(
-        candidate,
-        (0.0, 0.0, 0.0),
-    )
-    braked = optimizer._cached_simulation(candidate, shift)
-    pos0 = optimizer._anchored_result(unbraked, offset)
-    pos1 = optimizer._anchored_result(braked, offset)
-    single = BrakeCurveFitness(weights=(1.0,), max_weight=0.0)
-    return {
-        "A": min(
-            single.evaluate([(pos0, curve_a)]),
-            single.evaluate([(pos1, curve_a)]),
-        ),
-        "B": min(
-            single.evaluate([(pos0, curve_b)]),
-            single.evaluate([(pos1, curve_b)]),
-        ),
-    }
-
-
-def test_optimization_solution_is_order_independent():
-    inputs_ab = _pivot_inputs(CURVE_A, CURVE_B)
-    inputs_ba = _pivot_inputs(CURVE_B, CURVE_A)
-    result_ab = run_pivot_shift_optimization(
-        inputs_ab,
-        pivot_shift_parameter_template(inputs_ab),
-        _short_settings(),
-    )
-    result_ba = run_pivot_shift_optimization(
-        inputs_ba,
-        pivot_shift_parameter_template(inputs_ba),
-        _short_settings(),
-    )
-    assert result_ab.best_score < float("inf")
-    assert result_ba.best_score < float("inf")
-    curve_a, curve_b = inputs_ab.unbraked, inputs_ab.braked
-    errors_ab = _per_curve_errors(
-        result_ab,
-        inputs_ab,
-        curve_a,
-        curve_b,
-    )
-    errors_ba = _per_curve_errors(
-        result_ba,
-        inputs_ba,
-        curve_a,
-        curve_b,
-    )
-    # swapping the two curve files must not change WHICH curve
-    # is matched well: each curve's achievable error is the
-    # same in both orders (no systematic favoritism toward
-    # the first-uploaded curve any more)
-    assert errors_ab["A"] == pytest.approx(
-        errors_ba["A"],
-        rel=0.25,
-    )
-    assert errors_ab["B"] == pytest.approx(
-        errors_ba["B"],
-        rel=0.25,
-    )
+        middle = len(result.input_angles_deg) // 2
+        assert result.unbraked_actual_deg[
+            middle
+        ] == pytest.approx(
+            result.unbraked_target_deg[middle], abs=1e-3
+        )
