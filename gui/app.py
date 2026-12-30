@@ -2668,67 +2668,6 @@ with result_tab:
         key="start_optimization_button",
         disabled=optimization_running,
     )
-    # Issue #169: all download buttons in one central place
-    # next to the start button; disabled until an optimization
-    # result exists.
-    has_result = (
-        result is not None
-        or mixed_result_state is not None
-        or pivot_result_state is not None
-    )
-    result_obj = (
-        mixed_result_state
-        if mixed_result_state is not None
-        else (
-            pivot_result_state
-            if pivot_result_state is not None
-            else result
-        )
-    )
-    download_columns = st.columns(3)
-    # Issue #185: prefix every exported file name with the
-    # timestamp of the last change.
-    ts = _timestamp_prefix()
-    with download_columns[0]:
-        st.download_button(
-            "Ergebnis-HTML herunterladen",
-            data=(
-                result_obj.html
-                if has_result
-                else ""
-            ),
-            file_name=(
-                f"{ts}_mixed_brake_result.html"
-                if mixed_result_state is not None
-                else (
-                    f"{ts}_pivot_shift_result.html"
-                    if pivot_result_state is not None
-                    else f"{ts}_simulation_result.html"
-                )
-            ),
-            mime="text/html",
-            disabled=not has_result,
-        )
-    with download_columns[1]:
-        st.download_button(
-            "Debug-Datei herunterladen (JSON)",
-            data=_debug_download_data(),
-            file_name=f"{ts}_debug_export.json",
-            mime="application/json",
-            disabled=not has_result,
-        )
-    with download_columns[2]:
-        st.download_button(
-            "Optimierte Mechanik herunterladen (CSV)",
-            data=(
-                result_obj.mechanism_csv
-                if has_result
-                else ""
-            ),
-            file_name=f"{ts}_mechanism_optimized.csv",
-            mime="text/csv",
-            disabled=not has_result,
-        )
     if start_pressed:
         # Issue #182: mark the optimization as running so the
         # start button is disabled until the run finishes.
@@ -3344,8 +3283,66 @@ mixed_result = st.session_state.get(
 pivot_result = st.session_state.get(
     "pivot_shift_result"
 )
+mixed_result_state = mixed_result
+pivot_result_state = pivot_result
 
-
+with result_tab:
+    has_result = (
+        result is not None
+        or mixed_result_state is not None
+        or pivot_result_state is not None
+    )
+    result_obj = (
+        mixed_result_state
+        if mixed_result_state is not None
+        else (
+            pivot_result_state
+            if pivot_result_state is not None
+            else result
+        )
+    )
+    download_columns = st.columns(3)
+    ts = _timestamp_prefix()
+    with download_columns[0]:
+        st.download_button(
+            "Ergebnis-HTML herunterladen",
+            data=(
+                result_obj.html
+                if has_result
+                else ""
+            ),
+            file_name=(
+                f"{ts}_mixed_brake_result.html"
+                if mixed_result_state is not None
+                else (
+                    f"{ts}_pivot_shift_result.html"
+                    if pivot_result_state is not None
+                    else f"{ts}_simulation_result.html"
+                )
+            ),
+            mime="text/html",
+            disabled=not has_result,
+        )
+    with download_columns[1]:
+        st.download_button(
+            "Debug-Datei herunterladen (JSON)",
+            data=_debug_download_data(),
+            file_name=f"{ts}_debug_export.json",
+            mime="application/json",
+            disabled=not has_result,
+        )
+    with download_columns[2]:
+        st.download_button(
+            "Optimierte Mechanik herunterladen (CSV)",
+            data=(
+                result_obj.mechanism_csv
+                if has_result
+                else ""
+            ),
+            file_name=f"{ts}_mechanism_optimized.csv",
+            mime="text/csv",
+            disabled=not has_result,
+        )
 
 
 if mixed_result is not None:
